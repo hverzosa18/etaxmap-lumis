@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import L from 'leaflet'
+import type { Feature, MultiPolygon } from 'geojson'
+import { useQuery } from '@tanstack/vue-query'
+import { fetchBarangayBoundaries } from '@/lib/api'
+import { useLgu } from '@/composables/useLgu'
 import ParcelPanel from '@/components/ParcelPanel.vue'
 import { RouterLink } from 'vue-router'
 import {
@@ -52,11 +56,18 @@ function pickTool(t: (typeof TOOLS)[number]) {
 }
 
 const lowBandwidth = ref(false)
+
+// The LGU's own classification codes and colours (LGU settings), else the built-in set.
+const { lgu } = useLgu()
+const classes = computed(() =>
+  lgu.value?.config.classifications ??
+  Object.entries(CLASSIFICATIONS).map(([code, v]) => ({ code, name: v.name, color: v.color })),
+)
 const coords = ref('14.6512° N, 121.1023° E')
 
 const legend = computed(() => {
   if (store.colorBy === 'cls')
-    return Object.entries(CLASSIFICATIONS).map(([k, v]) => ({ color: v.color, label: `${v.name} (${k})` }))
+    return classes.value.map((c) => ({ color: c.color, label: `${c.name} (${c.code})` }))
   return Object.entries(STATUS_COLORS[store.colorBy]).map(([k, color]) => ({
     color,
     label: k === '—' ? 'No status (draft)' : k,
@@ -80,7 +91,7 @@ const groups: Record<LayerKey | 'labels', L.LayerGroup> = {
 const polygons = new Map<number, L.Polygon>()
 
 function fillOf(p: Parcel): string {
-  if (store.colorBy === 'cls') return CLASSIFICATIONS[p.cls].color
+  if (store.colorBy === 'cls') return classes.value.find((c) => c.code === p.cls)?.color ?? '#DDDDDD'
   if (store.colorBy === 'assess') return STATUS_COLORS.assess[p.assess]
   return STATUS_COLORS.tax[p.tax]
 }
@@ -152,12 +163,12 @@ onMounted(() => {
   L.control.zoom({ position: 'topright' }).addTo(map)
   L.control.scale({ position: 'bottomright', imperial: false }).addTo(map)
 
-  // Barangay boundaries (plan Day 15) and tax map sections (Day 39) are drawn into
-  // groups.brgy and groups.sections once they come from the API.
+  // Tax map sections (plan Day 39) will be drawn into groups.sections.
   drawParcels()
   if (store.parcels.length)
     map.fitBounds(L.latLngBounds(store.parcels.flatMap((p) => p.ring)), { padding: [16, 16] })
   else map.setView(DEFAULT_MAP_VIEW.center, DEFAULT_MAP_VIEW.zoom)
+  drawBarangays()
   map.on('zoomend', applyVisibility)
   map.on('mousemove', (e: L.LeafletMouseEvent) => {
     coords.value = `${e.latlng.lat.toFixed(5)}° N, ${e.latlng.lng.toFixed(5)}° E`
@@ -168,7 +179,40 @@ onMounted(() => {
 
 onBeforeUnmount(() => map?.remove())
 
+// ---------------------------------------------------------------- barangay boundaries (plan Day 15)
+const boundaries = useQuery({ queryKey: ['barangay-boundaries'], queryFn: fetchBarangayBoundaries, staleTime: 5 * 60_000 })
+let fittedToBarangays = false
+
+function drawBarangays() {
+  const data = boundaries.data.value
+  if (!map || !data) return
+  groups.brgy.clearLayers()
+  const layer = L.geoJSON(data, {
+    interactive: false,
+    style: { color: '#B42318', weight: 2, dashArray: '6 4', fill: false },
+    // A label at each barangay's centre: a text node, never HTML, as names are edited by users.
+    onEachFeature: (f: Feature<MultiPolygon, { name: string }>, l) => {
+      const label = document.createElement('span')
+      label.textContent = f.properties.name
+      groups.brgy.addLayer(
+        L.marker((l as L.Polygon).getBounds().getCenter(), {
+          interactive: false,
+          icon: L.divIcon({ className: 'brgy-label', html: label, iconSize: undefined }),
+        }),
+      )
+    },
+  })
+  groups.brgy.addLayer(layer)
+  // With no parcels yet, frame the LGU by its barangays instead of the default view.
+  if (!store.parcels.length && !fittedToBarangays && data.features.length) {
+    map.fitBounds(layer.getBounds(), { padding: [16, 16] })
+    fittedToBarangays = true
+  }
+}
+watch(() => boundaries.data.value, drawBarangays)
+
 watch(() => store.colorBy, restyle)
+watch(classes, restyle)
 watch(() => store.selectedId, (id, old) => {
   restyle()
   if (old) {
@@ -231,6 +275,10 @@ watch(lowBandwidth, (on) => toast.show(on ? 'Low-bandwidth mode on · labels hid
     <ParcelPanel :parcel="store.selected" />
   </div>
 </template>
+
+<style>
+.brgy-label { color: #B42318; font: 600 12px/1.2 inherit; text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff; transform: translate(-50%, -50%); }
+</style>
 
 <style scoped>
 .ws { display: grid; grid-template-columns: 270px minmax(0, 1fr) 370px; height: calc(100vh - 150px); min-height: 620px; }

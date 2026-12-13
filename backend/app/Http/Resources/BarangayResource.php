@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Models\Barangay;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/** @mixin Barangay */
+class BarangayResource extends JsonResource
+{
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'psgc_code' => $this->psgc_code,
+            'correspondence_code' => $this->correspondence_code,
+            'has_boundary' => (bool) ($this->getAttribute('has_boundary') ?? false),
+            // Inventory counts are filled in once parcels exist (plan Day 73).
+            'parcels' => 0,
+            'parcels_without_pin' => 0,
+            'parcels_without_geometry' => 0,
+            'buildings' => 0,
+        ];
+    }
+}

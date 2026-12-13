@@ -3,6 +3,7 @@
 use App\Enums\Role;
 use App\Http\Middleware\ResolveLgu;
 use App\Models\Barangay;
+use App\Models\BoundaryImport;
 use App\Models\Lgu;
 use App\Models\User;
 use App\Support\Tenancy\CurrentLgu;
@@ -68,6 +69,39 @@ it('never returns another LGU\'s data from any API list route', function () {
             expect($body)->not->toContain($secret, "GET /{$route->uri()} leaked \"{$secret}\"");
         }
     }
+});
+
+/** For each route parameter, a record of LGU A that LGU B must never reach. */
+function foreignRecord(string $parameter, Lgu $a): ?int
+{
+    return match ($parameter) {
+        'barangay' => Barangay::withoutGlobalScopes()->where('lgu_id', $a->id)->value('id'),
+        'user' => User::factory()->create(['lgu_id' => $a->id])->id,
+        'boundaryImport' => BoundaryImport::withoutGlobalScopes()->create([
+            'lgu_id' => $a->id, 'original_name' => 'a.geojson', 'path' => 'x', 'status' => BoundaryImport::READY,
+        ])->id,
+        default => null,
+    };
+}
+
+it('never lets another LGU read or change a record by its id', function () {
+    $routes = collect(Router::getRoutes()->getRoutes())
+        ->filter(fn (Route $r) => str_starts_with($r->uri(), 'api/') && str_contains($r->uri(), '{'));
+
+    expect($routes)->not->toBeEmpty();
+    foreach ($routes as $route) {
+        $uri = $route->uri();
+        foreach ($route->parameterNames() as $name) {
+            $id = foreignRecord($name, $this->a);
+            expect($id)->not->toBeNull("Add a foreign record for {{$name}} in foreignRecord()");
+            $uri = str_replace('{'.$name.'}', (string) $id, $uri);
+        }
+        foreach (array_diff($route->methods(), ['HEAD']) as $method) {
+            $status = $this->actingAs($this->userB)->json($method, '/'.$uri, ['name' => 'Hijacked'])->status();
+            expect($status)->toBeIn([403, 404], "{$method} /{$uri} returned {$status}");
+        }
+    }
+    expect(Barangay::withoutGlobalScopes()->where('name', 'Hijacked')->exists())->toBeFalse();
 });
 
 it('enables row-level security on every LGU-owned table', function () {

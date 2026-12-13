@@ -2,46 +2,93 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\BarangayResource;
 use App\Models\Barangay;
-use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 /**
- * Barangays of the signed-in user's LGU. A super admin has no LGU of their own and gets an
+ * Barangays of the signed-in user's LGU (plan Day 13). The BelongsToLgu scope and row-level
+ * security limit every query to that LGU. A super admin has no LGU of their own and gets an
  * empty list until LGU switching exists.
  */
 class BarangayController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request): AnonymousResourceCollection
     {
         Gate::authorize('viewAny', Barangay::class);
 
-        /** @var User $user */
-        $user = $request->user();
-
-        if ($user->lgu === null) {
-            return response()->json(['data' => []]);
+        if ($request->user()?->lgu_id === null) {
+            return BarangayResource::collection(collect());
         }
 
-        $barangays = $user->lgu->barangays()
-            ->orderBy('name')
-            ->selectRaw('id, name, psgc_code, correspondence_code, boundary is not null as has_boundary')
+        return BarangayResource::collection($this->query()->orderBy('name')->get());
+    }
+
+    public function show(Barangay $barangay): BarangayResource
+    {
+        Gate::authorize('view', $barangay);
+
+        return new BarangayResource($this->query()->findOrFail($barangay->id));
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        Gate::authorize('create', Barangay::class);
+        $barangay = Barangay::create($this->validated($request));
+
+        return (new BarangayResource($this->query()->findOrFail($barangay->id)))->response()->setStatusCode(201);
+    }
+
+    public function update(Request $request, Barangay $barangay): BarangayResource
+    {
+        Gate::authorize('update', $barangay);
+        $barangay->update($this->validated($request, $barangay));
+
+        return new BarangayResource($this->query()->findOrFail($barangay->id));
+    }
+
+    /** Barangay boundaries as GeoJSON for the Tax Map's barangay layer (plan Day 15). */
+    public function boundaries(Request $request): JsonResponse
+    {
+        Gate::authorize('viewAny', Barangay::class);
+
+        $features = Barangay::query()->whereNotNull('boundary')->orderBy('name')
+            ->select('id', 'name', 'psgc_code')
+            ->selectRaw('ST_AsGeoJSON(ST_Multi(ST_SimplifyPreserveTopology(boundary, 0.000005)), 6) as geometry')
             ->get()
-            ->map(fn ($b) => [
+            ->map(fn (Barangay $b) => [
+                'type' => 'Feature',
                 'id' => $b->id,
-                'name' => $b->name,
-                'psgc_code' => $b->psgc_code,
-                'correspondence_code' => $b->correspondence_code,
-                'has_boundary' => (bool) $b->getAttribute('has_boundary'),
-                // Inventory counts are filled in once parcels exist (plan Day 73).
-                'parcels' => 0,
-                'parcels_without_pin' => 0,
-                'parcels_without_geometry' => 0,
-                'buildings' => 0,
+                'properties' => ['id' => $b->id, 'name' => $b->name, 'psgc_code' => $b->psgc_code],
+                'geometry' => json_decode((string) $b->getAttribute('geometry'), true),
             ]);
 
-        return response()->json(['data' => $barangays]);
+        return response()->json(['type' => 'FeatureCollection', 'features' => $features]);
+    }
+
+    /** @return Builder<Barangay> */
+    private function query(): Builder
+    {
+        return Barangay::query()->select('id', 'lgu_id', 'name', 'psgc_code', 'correspondence_code')
+            ->selectRaw('boundary is not null as has_boundary');
+    }
+
+    /** @return array<string, mixed> */
+    private function validated(Request $request, ?Barangay $barangay = null): array
+    {
+        $lguId = $request->user()?->lgu_id;
+        $unique = fn (string $column) => Rule::unique('barangays', $column)
+            ->where('lgu_id', $lguId)->ignore($barangay?->id);
+
+        return $request->validate([
+            'name' => [$barangay ? 'sometimes' : 'required', 'string', 'max:255', $unique('name')],
+            'psgc_code' => ['nullable', 'string', 'regex:/^\d{10}$/', $unique('psgc_code')],
+            'correspondence_code' => ['nullable', 'string', 'regex:/^\d{9}$/', $unique('correspondence_code')],
+        ]);
     }
 }

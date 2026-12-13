@@ -92,19 +92,29 @@ Tests use a separate database (`etaxmap_test`), so running them never wipes your
 
 ## Where things stand
 
-Week 0 (setup) of the plan: the stack runs end to end, CI is defined, and the Vue screens follow the prototype. There is no sample data: screens start empty until the matching API endpoints are built. See the [user guide](docs/user-guide.md) for what each screen does.
+Weeks 0–2 of the plan (Days 1–15): the stack runs end to end, with sign-in, roles, tenant isolation, LGU settings, barangays and user management. The Vue screens follow the prototype. There is no sample data: screens start empty until the matching API endpoints are built. See the [user guide](docs/user-guide.md) for what each screen does.
 
 | Module | State |
 |---|---|
 | Login and access | Sanctum cookie sign-in, 5-attempt lockout. Roles and permission matrix, with pages and nav per permission. Field-app tokens. |
 | Tenancy | Each request is scoped to the user's LGU in Laravel and by Postgres row-level security, with automated isolation tests and a per-LGU audit log |
 | Platform admin | Filament panel at `/admin` for super admins to manage LGUs |
-| Dashboard | Layout and empty states; counts come from the API (Days 13, 73) |
-| Tax Map | Leaflet map, layers, colour-by, legend, parcel details panel. No parcels until import (Week 8); drawing tools in Phase 2 |
+| Dashboard | Layout and empty states; parcel counts come with parcels (Day 73) |
+| Tax Map | Leaflet map with the barangay boundary layer, colour-by with the LGU's own classes, parcel details panel. No parcels until import (Week 8); drawing tools in Phase 2 |
 | Parcels | Registry table with search and filters; empty until import |
 | Import, PIN Assignment | Placeholders listing the planned steps (Phase 2) |
 | Reports | Parcel inventory table (empty); other reports Phases 7–8 |
-| LGU Settings | Forms shown but not saved yet (Days 11–15) |
+| LGU Settings | Profile and logo, PIN format, classification codes, tax rates (config checked against `backend/resources/schemas/lgu-config.schema.json`), users and roles, barangays with boundary upload (Shapefile or GeoJSON, read by GDAL on the queue) |
+
+### Barangay list from the PSA
+
+Platform staff load or refresh an LGU's barangays from the PSA's PSGC publication, saved as CSV:
+
+```bash
+docker compose exec app php artisan barangays:import 1381400000 storage/app/psgc.csv --dry-run
+```
+
+It matches existing barangays by code, then by name, fills in missing codes and adds new ones. It never deletes. Leave out `--dry-run` to save.
 
 ## Deployment
 

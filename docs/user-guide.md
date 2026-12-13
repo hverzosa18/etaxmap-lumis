@@ -82,16 +82,34 @@ Do this once, before anyone imports or draws parcels. Open **LGU Settings** from
 
 | Section | What to enter |
 |---|---|
-| **LGU profile** | Official LGU name, type, province, region, PSGC code and logo |
-| **PIN format** | The digit layout of your PINs: province (3), municipality or city (2), barangay (3), section (2), parcel (3). Check it against one of your existing Tax Declarations. |
-| **Classification codes** | The standard classes (Residential, Commercial, Industrial, Agricultural, Special) and the colour each one has on the map |
-| **Tax rates** | Basic RPT and SEF rates, the active SMV schedule, machinery depreciation and minimum residual value |
-| **Users & roles** | Add staff, give each a role, deactivate people who leave |
-| **Barangays** | Import the PSGC barangay list, then upload barangay boundaries (Shapefile or GeoJSON) |
+| **LGU profile** | Your income class, the name of the assessor's office, and the logo or official seal (PNG or JPEG, up to 2 MB) shown in the header. The LGU name, type, region, province and PSGC code are set by the platform administrator; ask them if one is wrong. |
+| **PIN format** | The digit layout of your PINs, for example province (3), municipality or city (2), barangay (3), section (2), parcel (3). Reorder segments with the arrows and set each one's number of digits; the template at the top shows the result. Barangay, section and parcel are required. Check it against one of your existing Tax Declarations. |
+| **Classification codes** | Your property classes: a short code (R, C, I, A, S…), the name, and the colour used on the map. Codes must be unique. |
+| **Tax rates** | Basic RPT (up to 2%) and SEF (up to 1%) rates, the active SMV ordinance and its effective year, machinery depreciation and minimum residual value |
+| **Users & roles** | Add staff, give each a role, reset passwords and deactivate people who leave (see below) |
+| **Barangays** | Your barangays and whether each has a boundary on the map. Upload boundaries here (see below). |
 
-Select **Save changes** to keep your edits, or **Discard** to drop them. Settings apply only to your LGU.
+Select **Save changes** to keep your edits, or **Discard** to drop them. If something is not allowed, for example a tax rate above the legal limit, the message says what to fix and nothing is saved. Settings apply only to your LGU, and every change is written to the audit log.
 
-**Today:** the forms are shown but **not saved**. **Coming:** saving, logo upload, user management and the barangay import.
+### Uploading barangay boundaries
+
+1. In **Barangays**, select **Upload boundaries**.
+2. Choose a zipped Shapefile (the .shp, .shx, .dbf and .prj files in one .zip) or a GeoJSON file.
+3. If the Shapefile has no .prj file, choose its coordinate system. Most NCR and Luzon files are PRS92 zone 3. Ask your GIS provider if unsure.
+4. Select **Upload and read file**. Reading takes a few seconds, or up to a minute for large files.
+5. Check the shapes. eTaxMap suggests a barangay for each shape from its PSGC code, or from its name. Green shapes on the map are matched, red ones are not. Select a row to zoom to its shape, and change the barangay where the suggestion is wrong. Leave shapes that are not barangays as **Not a barangay / skip**.
+6. Select **Save**. Boundaries already on the map for those barangays are replaced, and you are asked to confirm first.
+
+The boundaries then appear on the Tax Map's **Barangay boundary** layer.
+
+### Managing users
+
+- **Add user:** enter the person's name, a username (lower-case letters, numbers, dots or dashes), email and role. eTaxMap suggests a strong initial password; it is shown **once** after saving. Give it to the person privately.
+- **Change a role** with the drop-down in their row. Their access changes at once.
+- **Reset password** makes a new password, shown once, and signs the person out of every device.
+- **Deactivate** someone who has left. They are signed out and cannot sign in until reactivated. Their past work and audit history stay.
+
+You cannot deactivate yourself or remove your own System Admin role, and the last active System Admin cannot be removed. This keeps your LGU from being locked out.
 
 ---
 
@@ -122,7 +140,7 @@ The Tax Map is where parcels are viewed and, later, drawn and edited.
 
 ### Layers
 
-Tick or untick a layer to show or hide it: parcels, barangay boundary, tax map sections, buildings and businesses. The number beside each layer is how many features it holds.
+Tick or untick a layer to show or hide it: parcels, barangay boundary, tax map sections, buildings and businesses. Barangay boundaries appear once your System Admin uploads them; until there are parcels, the map opens framed on your barangays. The number beside each layer is how many features it holds.
 
 ### Colour by
 

@@ -35,6 +35,7 @@ export interface Parcel {
 
 /** Barangay as listed on the dashboard and in LGU settings. */
 export interface Barangay {
+  id: number
   name: string
   psgc: string
   parcels: number

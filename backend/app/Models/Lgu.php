@@ -5,11 +5,12 @@ namespace App\Models;
 use App\Models\Concerns\Audited;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\Storage;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
  * A local government unit: the tenant. Every LGU's data is isolated from every other's.
+ *
+ * @property array<string, mixed>|null $config
  */
 class Lgu extends Model implements Auditable
 {
@@ -17,7 +18,7 @@ class Lgu extends Model implements Auditable
 
     protected $fillable = [
         'name', 'type', 'province', 'region', 'psgc_code', 'correspondence_code',
-        'income_class', 'office_name', 'pin_format', 'config', 'logo_path',
+        'income_class', 'office_name', 'config', 'logo_path',
     ];
 
     protected function casts(): array
@@ -25,10 +26,13 @@ class Lgu extends Model implements Auditable
         return ['config' => 'array'];
     }
 
-    /** Temporary link to the uploaded logo, or null when there is none. */
+    /**
+     * Link to the logo through the API (signed-in users of this LGU only), or null. The file
+     * name in the query string changes with each upload, so browsers never show a stale logo.
+     */
     public function logoUrl(): ?string
     {
-        return $this->logo_path ? Storage::disk('s3')->temporaryUrl($this->logo_path, now()->addHour()) : null;
+        return $this->logo_path ? '/api/lgu/logo?v='.substr(md5($this->logo_path), 0, 12) : null;
     }
 
     /** @return HasMany<User, $this> */

@@ -4,6 +4,7 @@ import type { LguProfile } from '@/data/reference'
 import { fetchMe, login, logout, type ApiUser } from '@/lib/api'
 
 export interface SessionUser {
+  id: number
   name: string
   username: string
   isSuperAdmin: boolean
@@ -39,6 +40,7 @@ export const useSessionStore = defineStore('session', () => {
   function apply(u: ApiUser | null) {
     user.value = u
       ? {
+          id: u.id,
           name: u.name,
           username: u.username,
           isSuperAdmin: u.is_super_admin,

@@ -8,6 +8,7 @@ export function useBarangays() {
   const query = useQuery({ queryKey: ['barangays'], queryFn: fetchBarangays, staleTime: 60_000 })
   const barangays = computed<Barangay[]>(() =>
     (query.data.value ?? []).map((b) => ({
+      id: b.id,
       name: b.name,
       psgc: b.psgc_code ?? b.correspondence_code ?? '',
       parcels: b.parcels,

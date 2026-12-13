@@ -17,9 +17,10 @@ Simple migrations and reporting across LGUs. The session variable must be reset 
 ## Implementation notes (2026-12-14)
 - `ResolveLgu` middleware (after `auth:sanctum`) fills the scoped `CurrentLgu` singleton, sets the spatie team, and runs `SET ROLE etaxmap_app` with `app.lgu_id` (and `app.rls_bypass = on` for super admins). It resets both when the request ends.
 - `etaxmap_app` is a NOLOGIN, non-superuser, non-BYPASSRLS role. The app keeps connecting as the owner and switches with `SET ROLE` per request, so migrations, seeders, Horizon and the Filament panel run as the owner, which RLS does not restrict. This keeps everything on one connection, so tests and transactions behave normally.
-- Policies are created with `App\Support\Tenancy\RowLevelSecurity::enable($table)`. These tables have it so far: `lgus` (on `id`), `barangays`, `users` and `audits`. `audits` is also append-only for the app role.
+- Policies are created with `App\Support\Tenancy\RowLevelSecurity::enable($table)`. These tables have it so far: `lgus` (on `id`), `barangays`, `users`, `audits`, `boundary_imports` and `boundary_import_features`. `audits` is also append-only for the app role.
 - `tests/Feature/Tenancy/IsolationTest.php` fails if:
   - an API route lacks `auth:sanctum` or `ResolveLgu`;
   - a table with `lgu_id` lacks RLS (the spatie role tables are exempt, with reasons);
-  - any list route returns another LGU's data.
-- Still to do: queued jobs must set the LGU too, through job middleware, once the first tenant job exists (plan Day 14 imports).
+  - any list route returns another LGU's data;
+  - any route with an id in its path (`/barangays/{barangay}` and so on) reads or changes another LGU's record. `ResolveLgu` runs before route-model binding, so such records are simply not found (404).
+- Queued jobs: a job that works on one LGU's data takes the LGU id and uses the `App\Jobs\Middleware\ActAsLgu` job middleware, which does what `ResolveLgu` does for a request and restores the previous state afterwards. `ProcessBoundaryImport` is the first such job.

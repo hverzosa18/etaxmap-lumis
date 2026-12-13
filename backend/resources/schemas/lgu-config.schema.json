@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://etaxmap.local/schemas/lgu-config.json",
+  "title": "LGU configuration",
+  "description": "Per-LGU settings (plan Day 11). Stored in lgus.config.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["pin_format", "classifications", "tax_rates", "machinery", "active_smv"],
+  "properties": {
+    "pin_format": {
+      "description": "Property Index Number layout, e.g. PPP-MM-BBB-SS-NNN.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["separator", "segments"],
+      "properties": {
+        "separator": { "type": "string", "enum": ["-", ""] },
+        "segments": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "length"],
+            "properties": {
+              "key": { "type": "string", "enum": ["province", "municipality", "district", "barangay", "section", "parcel"] },
+              "length": { "type": "integer", "minimum": 1, "maximum": 5 }
+            }
+          }
+        }
+      }
+    },
+    "classifications": {
+      "description": "Property classes. Codes are short and unique, e.g. R, C, I, A, S.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "name", "color"],
+        "properties": {
+          "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9]{0,3}$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+          "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+        }
+      }
+    },
+    "tax_rates": {
+      "description": "Real property tax rates in percent of assessed value (RA 7160 Secs. 233 and 235).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["basic_percent", "sef_percent"],
+      "properties": {
+        "basic_percent": { "type": ["number", "null"], "minimum": 0, "maximum": 2, "multipleOf": 0.01 },
+        "sef_percent": { "type": ["number", "null"], "minimum": 0, "maximum": 1, "multipleOf": 0.01 }
+      }
+    },
+    "machinery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["depreciation_percent_per_year", "minimum_residual_percent"],
+      "properties": {
+        "depreciation_percent_per_year": { "type": ["number", "null"], "minimum": 0, "maximum": 100, "multipleOf": 0.01 },
+        "minimum_residual_percent": { "type": ["number", "null"], "minimum": 0, "maximum": 100, "multipleOf": 0.01 }
+      }
+    },
+    "active_smv": {
+      "description": "The Schedule of Market Values in force. Full SMV tables arrive in Phase 5.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["ordinance_no", "effective_year"],
+      "properties": {
+        "ordinance_no": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "effective_year": { "type": "integer", "minimum": 1990, "maximum": 2100 }
+      }
+    }
+  }
+}

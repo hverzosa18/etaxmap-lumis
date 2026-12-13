@@ -1,4 +1,5 @@
 import axios from 'axios'
+import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson'
 
 /**
  * API client for the Laravel backend. Requests go to /api on the same origin
@@ -110,4 +111,164 @@ export interface ApiBarangay {
 export async function fetchBarangays(): Promise<ApiBarangay[]> {
   const { data } = await api.get<{ data: ApiBarangay[] }>('/barangays')
   return data.data
+}
+
+// --- LGU profile and configuration (plan Days 11-12) ---
+
+export type PinSegmentKey = 'province' | 'municipality' | 'district' | 'barangay' | 'section' | 'parcel'
+
+export interface LguConfig {
+  pin_format: { separator: '-' | ''; segments: Array<{ key: PinSegmentKey; length: number }> }
+  classifications: Array<{ code: string; name: string; color: string }>
+  tax_rates: { basic_percent: number | null; sef_percent: number | null }
+  machinery: { depreciation_percent_per_year: number | null; minimum_residual_percent: number | null }
+  active_smv: { ordinance_no: string; effective_year: number } | null
+}
+
+export interface ApiLguDetail {
+  id: number
+  name: string
+  type: string
+  province: string | null
+  region: string
+  psgc_code: string
+  correspondence_code: string | null
+  income_class: string | null
+  office_name: string | null
+  logo_url: string | null
+  config: LguConfig
+}
+
+export async function fetchLgu(): Promise<ApiLguDetail> {
+  return (await api.get<{ data: ApiLguDetail }>('/lgu')).data.data
+}
+
+export async function updateLguProfile(profile: { office_name: string | null; income_class: string | null }) {
+  return (await api.patch<{ data: ApiLguDetail }>('/lgu', profile)).data.data
+}
+
+export async function updateLguConfig(config: LguConfig) {
+  return (await api.put<{ data: ApiLguDetail }>('/lgu/config', { config })).data.data
+}
+
+export async function uploadLguLogo(file: File) {
+  const form = new FormData()
+  form.append('logo', file)
+  return (await api.post<{ data: ApiLguDetail }>('/lgu/logo', form)).data.data
+}
+
+export async function deleteLguLogo() {
+  return (await api.delete<{ data: ApiLguDetail }>('/lgu/logo')).data.data
+}
+
+/** Every validation message from a Laravel 422 response. */
+export function errorMessages(e: unknown): string[] {
+  if (axios.isAxiosError(e)) {
+    const errors = e.response?.data?.errors as Record<string, string[]> | undefined
+    if (errors) return Object.values(errors).flat()
+    const message = e.response?.data?.message as string | undefined
+    if (message) return [message]
+  }
+  return [errorMessage(e)]
+}
+
+// --- Barangay boundary uploads (plan Day 14) ---
+
+export type BoundaryImportStatus = 'uploaded' | 'processing' | 'ready' | 'failed' | 'saved'
+
+export interface BoundaryImportSummary {
+  id: number
+  original_name: string
+  status: BoundaryImportStatus
+  error: string | null
+  source_srs: string | null
+  feature_count: number
+  skipped_count: number
+  matched_count: number
+  uploaded_by: string | null
+  created_at: string
+  saved_at: string | null
+}
+
+export interface BoundaryFeature {
+  id: number
+  label: string | null
+  properties: Record<string, unknown>
+  barangay_id: number | null
+  match_method: 'code' | 'name' | 'manual' | null
+  area_hectares: number
+  geometry: Polygon | MultiPolygon
+}
+
+export interface BoundaryImport extends BoundaryImportSummary {
+  features: BoundaryFeature[]
+}
+
+/** Coordinate systems offered when a Shapefile has no .prj (same list as the API). */
+export const SOURCE_SRS: Array<{ code: string; name: string }> = [
+  { code: 'EPSG:4326', name: 'WGS 84 (longitude/latitude)' },
+  { code: 'EPSG:3123', name: 'PRS92 / Philippines zone 3 (most of Luzon, NCR)' },
+  { code: 'EPSG:3124', name: 'PRS92 / Philippines zone 4' },
+  { code: 'EPSG:3125', name: 'PRS92 / Philippines zone 5' },
+  { code: 'EPSG:25393', name: 'Luzon 1911 / Philippines zone III' },
+  { code: 'EPSG:25394', name: 'Luzon 1911 / Philippines zone IV' },
+  { code: 'EPSG:32651', name: 'WGS 84 / UTM zone 51N' },
+  { code: 'EPSG:32650', name: 'WGS 84 / UTM zone 50N' },
+]
+
+export async function fetchBoundaryImports() {
+  return (await api.get<{ data: BoundaryImportSummary[] }>('/boundary-imports')).data.data
+}
+
+export async function fetchBoundaryImport(id: number) {
+  return (await api.get<{ data: BoundaryImport }>(`/boundary-imports/${id}`)).data.data
+}
+
+export async function uploadBoundaryFile(file: File, sourceSrs: string | null) {
+  const form = new FormData()
+  form.append('file', file)
+  if (sourceSrs) form.append('source_srs', sourceSrs)
+  return (await api.post<{ data: BoundaryImportSummary }>('/boundary-imports', form)).data.data
+}
+
+export async function updateBoundaryMatches(id: number, matches: Array<{ feature_id: number; barangay_id: number | null }>) {
+  return (await api.put<{ data: BoundaryImport }>(`/boundary-imports/${id}/matches`, { matches })).data.data
+}
+
+export async function saveBoundaryImport(id: number) {
+  return (await api.post<{ data: BoundaryImportSummary & { saved_count: number } }>(`/boundary-imports/${id}/save`)).data.data
+}
+
+/** Barangay boundaries as GeoJSON, for the Tax Map's barangay layer (plan Day 15). */
+export async function fetchBarangayBoundaries() {
+  return (await api.get<FeatureCollection<MultiPolygon, { id: number; name: string; psgc_code: string | null }>>('/barangays/boundaries')).data
+}
+
+// --- User management (plan Day 15) ---
+
+export interface ManagedUser {
+  id: number
+  name: string
+  username: string
+  email: string
+  role: string | null
+  role_label: string | null
+  is_active: boolean
+  last_login_at: string | null
+}
+
+export async function fetchUsers() {
+  return (await api.get<{ data: ManagedUser[]; roles: Array<{ value: string; label: string }> }>('/users')).data
+}
+
+export async function createUser(user: { name: string; username: string; email: string; role: string; password: string }) {
+  return (await api.post<{ data: ManagedUser }>('/users', user)).data.data
+}
+
+export async function updateUser(id: number, changes: Partial<Pick<ManagedUser, 'name' | 'email' | 'role' | 'is_active'>>) {
+  return (await api.patch<{ data: ManagedUser }>(`/users/${id}`, changes)).data.data
+}
+
+export async function resetUserPassword(id: number, password: string) {
+  return (await api.put<{ data: ManagedUser }>(`/users/${id}/password`, { password })).data.data
 }

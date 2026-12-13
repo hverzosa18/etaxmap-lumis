@@ -25,9 +25,9 @@ const assessor: ApiUser = {
 }
 
 vi.mock('@/lib/api', () => ({
-  login: vi.fn(async () => assessor),
-  logout: vi.fn(async () => undefined),
-  fetchMe: vi.fn(async () => null),
+  login: vi.fn<() => Promise<ApiUser>>(async () => assessor),
+  logout: vi.fn<() => Promise<void>>(async () => undefined),
+  fetchMe: vi.fn<() => Promise<ApiUser | null>>(async () => null),
 }))
 
 describe('session store', () => {

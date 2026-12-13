@@ -54,8 +54,6 @@ class LguResource extends Resource
                 TextInput::make('psgc_code')->label('PSGC code')->required()->length(10)->regex('/^\d{10}$/')
                     ->unique(ignoreRecord: true)->helperText('10 digits, from the PSA PSGC.'),
                 TextInput::make('correspondence_code')->label('Old 9-digit PSGC')->length(9)->regex('/^\d{9}$/'),
-                TextInput::make('pin_format')->label('PIN format')->maxLength(50)->placeholder('PPP-MM-BBB-SS-NNN')
-                    ->helperText('Confirm against one of the LGU\'s own Tax Declarations.'),
             ]),
         ]);
     }
