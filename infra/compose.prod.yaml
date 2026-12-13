@@ -1,0 +1,77 @@
+# eTaxMap / LUMIS — staging / production stack (one VPS per environment).
+# Images come from CI (GHCR). Copy this file and a filled-in .env to /opt/etaxmap on the server.
+#   IMAGE_TAG=<git sha> docker compose -f compose.prod.yaml up -d
+
+name: etaxmap
+
+x-app: &app
+  image: ghcr.io/hverzosa18/etaxmap-lumis/app:${IMAGE_TAG:-main}
+  env_file: .env
+  volumes:
+    - app_storage:/var/www/html/storage
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_DATABASE}"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  app:
+    <<: *app
+
+  queue:
+    <<: *app
+    command: php artisan horizon
+
+  scheduler:
+    <<: *app
+    command: php artisan schedule:work
+
+  web:
+    image: ghcr.io/hverzosa18/etaxmap-lumis/web:${IMAGE_TAG:-main}
+    depends_on: [app]
+    restart: unless-stopped
+
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    restart: unless-stopped
+
+  # Automatic HTTPS. Set APP_DOMAIN in .env (e.g. staging.etaxmap.example.ph).
+  proxy:
+    image: caddy:2-alpine
+    command: caddy reverse-proxy --from ${APP_DOMAIN} --to web:80
+    ports: ["80:80", "443:443"]
+    volumes: [caddy_data:/data]
+    depends_on: [web]
+    restart: unless-stopped
+
+# Object storage: point AWS_* in .env at the provider's S3 (or a SeaweedFS service on the
+# same host if the LGU requires on-premises storage).
+
+volumes:
+  pgdata:
+  redisdata:
+  app_storage:
+  caddy_data:

@@ -1,0 +1,205 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+import { useHealth } from '@/composables/useHealth'
+import { useParcelStore } from '@/stores/parcels'
+import { useSessionStore } from '@/stores/session'
+import { useToastStore } from '@/stores/toast'
+
+const router = useRouter()
+const session = useSessionStore()
+const parcels = useParcelStore()
+const toast = useToastStore()
+const health = useHealth()
+
+const navRoutes = computed(() => router.getRoutes().filter((r) => r.meta.nav))
+const query = ref('')
+const menuOpen = ref(false)
+const menuEl = ref<HTMLElement | null>(null)
+
+const apiStatus = computed(() => {
+  if (health.isPending.value) return 'API …'
+  if (health.isError.value) return 'API offline'
+  return health.data.value?.status === 'ok' ? 'API ok' : 'API degraded'
+})
+
+function search() {
+  if (!query.value.trim()) return
+  const match = parcels.search(query.value)[0]
+  if (!match) return toast.show(`No parcel matches “${query.value}”`)
+  parcels.select(match.id)
+  router.push({ name: 'tax-map' })
+  toast.show(`Found ${match.pin ?? 'draft parcel'} · ${match.owner}`)
+}
+
+function signOut() {
+  menuOpen.value = false
+  session.signOut()
+  router.push({ name: 'login' })
+}
+
+function closeMenu(e: MouseEvent) {
+  if (menuEl.value && !menuEl.value.contains(e.target as Node)) menuOpen.value = false
+}
+onMounted(() => document.addEventListener('click', closeMenu))
+onBeforeUnmount(() => document.removeEventListener('click', closeMenu))
+</script>
+
+<template>
+  <header>
+    <div class="strip">
+      <span class="flag" />
+      <b>REPUBLIC OF THE PHILIPPINES<template v-if="session.lgu.province"> · PROVINCE OF {{ session.lgu.province.toUpperCase() }}</template></b>
+      <span>Official government system · Authorized personnel only</span>
+    </div>
+    <div class="brand">
+      <div class="seal">{{ session.lguInitials }}</div>
+      <div class="t">
+        <b>eTaxMap</b><i>LUMIS</i>
+        <div>{{ session.lguName }}<template v-if="session.lgu.office"> · {{ session.lgu.office }}</template></div>
+      </div>
+      <form class="gsearch" role="search" @submit.prevent="search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-4-4" />
+        </svg>
+        <input v-model="query" placeholder="Search PIN, owner, lot no." aria-label="Search parcels" />
+      </form>
+      <div ref="menuEl" class="user">
+        <button aria-haspopup="true" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
+          <span class="av">{{ session.initials }}</span>
+          <span>
+            <b class="uname">{{ session.user?.name }}</b>
+            <span class="mute urole">{{ session.user?.role ?? 'Role not yet assigned' }}</span>
+          </span>
+        </button>
+        <div v-if="menuOpen" class="menu">
+          <div class="mute small">Signed in to {{ session.lguName }}</div>
+          <RouterLink to="/lgu-settings" @click="menuOpen = false">LGU settings</RouterLink>
+          <a href="#" @click.prevent="signOut">Sign out</a>
+        </div>
+      </div>
+    </div>
+    <nav class="mods scroll">
+      <RouterLink v-for="r in navRoutes" :key="r.path" :to="r.path" active-class="on">{{ r.meta.title }}</RouterLink>
+      <span class="meta">
+        FY {{ session.lgu.fiscalYear }} · {{ session.lgu.smv ?? 'No SMV schedule' }} ·
+        <span :class="{ down: apiStatus !== 'API ok' }">{{ apiStatus }}</span>
+      </span>
+    </nav>
+  </header>
+</template>
+
+<style scoped>
+.strip {
+  background: var(--navyD);
+  color: #c9d5e5;
+  font-size: 11px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 24px;
+  flex-wrap: wrap;
+}
+.strip b { letter-spacing: 0.06em; }
+.strip span:last-child { margin-left: auto; color: #9fb2cc; }
+.flag {
+  width: 18px;
+  height: 12px;
+  border-radius: 1px;
+  background: linear-gradient(#0038a8 50%, #ce1126 50%);
+  position: relative;
+  overflow: hidden;
+  flex: none;
+}
+.flag::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-left: 10px solid #fff;
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 24px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.t b { font-size: 19px; color: var(--head); }
+.t i { font-style: normal; font-size: 11px; font-weight: 700; color: var(--gold); margin-left: 6px; letter-spacing: 0.08em; }
+.t div { font-size: 12px; color: var(--mute); }
+.gsearch {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 6px;
+  padding: 0 10px;
+  height: 40px;
+  width: min(380px, 100%);
+}
+.gsearch input { border: 0; background: none; outline: none; flex: 1; font-size: 15px; }
+.user { position: relative; }
+.user > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  padding: 4px;
+  min-height: 44px;
+  text-align: left;
+}
+.uname { font-size: 13px; display: block; }
+.urole { font-size: 12px; }
+.av {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--blueBg);
+  color: var(--head);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 13px;
+}
+.menu {
+  position: absolute;
+  right: 0;
+  top: 48px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px #0002;
+  padding: 6px;
+  z-index: 1500;
+  width: 220px;
+}
+.menu a,
+.menu div { display: block; padding: 9px 12px; border-radius: 6px; color: var(--ink); text-decoration: none; font-size: 14px; }
+.menu a:hover { background: var(--soft); }
+nav.mods { background: var(--navy); display: flex; align-items: stretch; padding: 0 12px; }
+nav.mods a {
+  flex: none;
+  color: #c3d2e6;
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 14px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  border-bottom: 3px solid transparent;
+}
+nav.mods a.on { background: var(--navy2); color: #fff; font-weight: 600; border-bottom-color: var(--gold); }
+.meta { margin-left: auto; color: #9fb2cc; font-size: 12px; align-self: center; padding: 0 12px; white-space: nowrap; }
+.meta .down { color: #f3c0ba; font-weight: 600; }
+</style>

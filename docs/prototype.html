@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eTaxMap LUMIS prototype</title>
+<meta name="claude:search" content="A clickable prototype of eTaxMap / LUMIS, a tax mapping and parcel registry system for a Philippine local government assessor's office. You sign in, browse a dashboard, draw, split and merge parcels on a tax map, import map files, assign PINs and edit LGU settings. It looks like a clean government office web app in navy, white and gold, similar to a GIS land records portal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F3F5F8,#0E141D);--card:light-dark(#FFFFFF,#161F2B);--line:light-dark(#D9DEE6,#2A3546);--soft:light-dark(#EEF1F5,#1E2836);--ink:light-dark(#1B2430,#E6EBF2);--mute:light-dark(#5B6675,#9AA8BA);--navy:#0B2E59;--navyD:#071F3D;--navy2:#14407A;--gold:#C9A227;--head:light-dark(#0B2E59,#BFD3EE);--blue:light-dark(#1F5FAD,#7AAEEA);--blueBg:light-dark(#E7F0FB,#1B2A40);--green:light-dark(#1E7B4A,#6FCF9A);--greenBg:light-dark(#E3F2EA,#16301F);--amber:light-dark(#8A5300,#F0C36A);--amberBg:light-dark(#FFF1D6,#33270F);--red:light-dark(#B42318,#F08A80);--redBg:light-dark(#FDECEA,#3A1A17);--mapbg:light-dark(#ECE8DF,#232A33);--road:light-dark(#FFFFFF,#3A4350);--mono:'Roboto Mono',ui-monospace,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Public Sans',system-ui,sans-serif;overflow-x:clip}
+h1{font-size:26px;line-height:1.15;margin:0;color:var(--head)}h2{font-size:16px;margin:0}h3{font-size:14px;margin:0}
+.mono{font-family:var(--mono)}.mute{color:var(--mute)}.small{font-size:13px}
+.scroll{overflow-x:auto}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--head);font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap}
+.btn.p{background:var(--navy);border-color:var(--navy);color:#fff}.btn.g{background:var(--gold);border-color:var(--gold);color:var(--navyD)}.btn.d{color:var(--red)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.b{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--soft);color:var(--mute)}.b::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.b.ok{background:var(--greenBg);color:var(--green)}.b.warn{background:var(--amberBg);color:var(--amber)}.b.bad{background:var(--redBg);color:var(--red)}.b.info{background:var(--blueBg);color:var(--blue)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}th{font-size:12px;text-align:left;color:var(--mute);font-weight:600;background:var(--soft);padding:9px 14px;white-space:nowrap}td{padding:11px 14px;border-top:1px solid var(--line)}tbody tr.click{cursor:pointer}tbody tr.click:hover{background:var(--blueBg)}
+label.f{display:grid;gap:6px;font-size:13px;font-weight:600}label.f input,label.f select{height:42px;border:1px solid var(--line);border-radius:6px;padding:0 12px;background:var(--card);font-size:16px;font-weight:400}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 14px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-7.5em;white-space:normal;color:var(--mute);font-size:12px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+#hdr .strip{background:var(--navyD);color:#C9D5E5;font-size:11px;display:flex;gap:10px;align-items:center;padding:6px 24px;flex-wrap:wrap}
+#hdr .flag{width:18px;height:12px;border-radius:1px;background:linear-gradient(#0038A8 50%,#CE1126 50%);position:relative;overflow:hidden;flex:none}#hdr .flag::after{content:"";position:absolute;left:0;top:0;border-left:10px solid #fff;border-top:6px solid transparent;border-bottom:6px solid transparent}
+#hdr .strip b{letter-spacing:.06em}#hdr .strip span:last-child{margin-left:auto;color:#9FB2CC}
+.brand{display:flex;align-items:center;gap:14px;padding:12px 24px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.seal{width:44px;height:44px;border-radius:50%;background:var(--navy);border:3px solid var(--gold);box-shadow:inset 0 0 0 1px #fff;display:grid;place-items:center;color:#fff;font-weight:700;font-size:14px;flex:none}
+.brand .t b{font-size:19px;color:var(--head)}.brand .t i{font-style:normal;font-size:11px;font-weight:700;color:var(--gold);margin-left:6px;letter-spacing:.08em}.brand .t div{font-size:12px;color:var(--mute)}
+.gsearch{margin-left:auto;display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:0 10px;height:40px;width:min(380px,100%)}
+.gsearch input{border:0;background:none;outline:none;flex:1;font-size:15px}
+.user{position:relative}.user>button{display:flex;align-items:center;gap:10px;background:none;border:0;cursor:pointer;padding:4px;min-height:44px;text-align:left}
+.av{width:36px;height:36px;border-radius:50%;background:var(--blueBg);color:var(--head);display:grid;place-items:center;font-weight:700;font-size:13px}
+.menu{position:absolute;right:0;top:48px;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0002;padding:6px;z-index:30;width:220px}.menu a,.menu div{display:block;padding:9px 12px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:14px}.menu a:hover{background:var(--soft)}
+nav.mods{background:var(--navy);display:flex;align-items:stretch;padding:0 12px}nav.mods a{flex:none;color:#C3D2E6;text-decoration:none;font-weight:500;font-size:14px;padding:0 16px;display:flex;align-items:center;min-height:46px;border-bottom:3px solid transparent}nav.mods a.on{background:var(--navy2);color:#fff;font-weight:600;border-bottom-color:var(--gold)}nav.mods .meta{margin-left:auto;color:#9FB2CC;font-size:12px;align-self:center;padding:0 12px;white-space:nowrap}
+</style>
+<header id="hdr" hidden>
+  <div class="strip"><span class="flag"></span><b>REPUBLIC OF THE PHILIPPINES · PROVINCE OF RIZAL</b><span>Official government system · Authorized personnel only</span></div>
+  <div class="brand">
+    <div class="seal">SI</div>
+    <div class="t"><b>eTaxMap</b><i>LUMIS</i><div>Municipality of San Isidro · Office of the Municipal Assessor</div></div>
+    <form class="gsearch" id="gsearch" role="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="gq" placeholder="Search PIN, owner, lot no." aria-label="Search parcels"></form>
+    <div class="user"><button id="ubtn" aria-haspopup="true"><span class="av">MS</span><span><b style="font-size:13px;display:block">Maria Santos</b><span class="mute" style="font-size:12px">Tax Mapper</span></span></button>
+      <div class="menu" id="umenu" hidden><div class="mute small">Signed in to Municipality of San Isidro</div><a href="#lgu-settings">LGU settings</a><a href="#login" id="signout">Sign out</a></div></div>
+  </div>
+  <nav class="mods scroll" id="mods">
+    <a href="#dashboard">Dashboard</a><a href="#tax-map">Tax Map</a><a href="#parcels">Parcels</a><a href="#import">Import Data</a><a href="#pin-assignment">PIN Assignment</a><a href="#reports">Reports</a><a href="#lgu-settings">LGU Settings</a><span class="meta">FY 2027 · SMV Ord. No. 2024-07 · Staging</span>
+  </nav>
+</header>
+
+<style>
+#v-login{min-height:100vh;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+.lbrand{background:var(--navy);color:#fff;position:relative;overflow:hidden;padding:72px 64px 40px;display:flex;flex-direction:column;gap:18px;border-top:6px solid var(--gold)}
+.lbrand svg.pat{position:absolute;inset:0;width:100%;height:100%;opacity:.08}
+.lbrand>*{position:relative}.lbrand .seal{width:72px;height:72px;font-size:22px}
+.lbrand small{color:var(--gold);font-weight:700;letter-spacing:.1em;font-size:12px}.lbrand h1{color:#fff;font-size:52px;line-height:1.05}
+.lbrand p{color:#B9C8DC;max-width:440px;margin:0}.lbrand ul{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:12px;color:#D6DFEB}.lbrand li::before{content:"✓";display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--navy2);margin-right:10px;font-size:11px}
+.lbrand footer{margin-top:auto;color:#8EA3C0;font-size:12px}
+.lside{display:grid;place-items:center;padding:40px 20px;align-content:center;gap:16px}
+.lcard{width:min(440px,100%);padding:36px;display:grid;gap:18px;box-shadow:0 8px 24px #0B2E5914}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px}.chk input{width:18px;height:18px;accent-color:var(--navy)}
+.note{display:flex;gap:10px;background:var(--blueBg);color:var(--head);padding:12px;border-radius:6px;font-size:12px;line-height:1.5}
+@media(max-width:860px){#v-login{grid-template-columns:1fr}.lbrand{padding:40px 24px}.lbrand h1{font-size:40px}}
+</style>
+<section id="v-login" data-view="login" hidden>
+  <div class="lbrand">
+    <svg class="pat" id="pat" preserveAspectRatio="xMidYMid slice" viewBox="0 0 620 900"></svg>
+    <div class="seal">SI</div>
+    <small>REPUBLIC OF THE PHILIPPINES</small>
+    <h1>eTaxMap</h1>
+    <p style="font-size:20px;color:#D6DFEB">Land Use &amp; Management Information System (LUMIS)</p>
+    <p>Digital tax mapping, parcel registry and real property assessment for local government units.</p>
+    <ul><li>Draw, split and merge parcels on the tax map</li><li>Generate unique PINs per barangay and section</li><li>FAAS and Tax Declarations from the approved SMV</li></ul>
+    <footer>Municipality of San Isidro · Province of Rizal</footer>
+  </div>
+  <div class="lside">
+    <form class="card lcard" id="loginf">
+      <div><h1 style="font-size:26px">Sign in</h1><div class="mute">Use your LGU-issued account to continue.</div></div>
+      <label class="f">Local government unit<select><option>Municipality of San Isidro, Rizal</option><option>Municipality of Sta. Lucia, Rizal (demo tenant B)</option></select></label>
+      <label class="f">Username<input value="msantos" autocomplete="username"></label>
+      <label class="f">Password<input type="password" value="prototype123" autocomplete="current-password"></label>
+      <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px"><label class="chk"><input type="checkbox" checked> Keep me signed in on this device</label><a href="#login" style="margin-left:auto;color:var(--blue);font-weight:600;font-size:13px">Forgot password?</a></div>
+      <button class="btn p" style="min-height:46px">Sign in</button>
+      <div class="note"><span>🔒</span><span>This system holds personal information protected under RA 10173 (Data Privacy Act of 2012). All access and changes are logged.</span></div>
+    </form>
+    <div class="mute small" style="text-align:center">Prototype · fictional LGU and sample data · v0.1 MVP</div>
+  </div>
+</section>
+
+<style>
+.page{max-width:1440px;margin:0 auto;padding:24px 28px 40px;display:grid;gap:20px}
+.ptitle{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}.ptitle>div:first-child{margin-right:auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}.kpi{padding:16px 18px;display:grid;gap:4px}.kpi b{font-size:28px;color:var(--head);line-height:1.2}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px}@media(max-width:1000px){.dgrid{grid-template-columns:1fr}}
+.chead{display:flex;align-items:center;gap:10px;padding:16px 18px;flex-wrap:wrap}.chead>div:first-child{margin-right:auto}
+.bar{height:8px;border-radius:4px;background:var(--soft);width:140px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:10px}.bar i{display:block;height:100%;border-radius:4px}
+.list{padding:0 18px 16px;display:grid;gap:14px}.li{display:flex;gap:10px;align-items:center}.li>div{flex:1}.li .dot{width:8px;height:8px;border-radius:50%;background:var(--gold);align-self:flex-start;margin-top:7px;flex:none}
+</style>
+<section data-view="dashboard" hidden><div class="page">
+  <div class="ptitle"><div><h1>Dashboard</h1><div class="mute small">Parcel inventory overview · Municipality of San Isidro · sample data</div></div><button class="btn" data-toast="Inventory export queued · you’ll get an Excel file in Reports">Export inventory (Excel)</button><a class="btn p" href="#tax-map" style="text-decoration:none">Open Tax Map</a></div>
+  <div class="kpis">
+    <div class="card kpi"><span class="mute small">Total parcels</span><b>18,452</b><span class="mute small">8 barangays</span></div>
+    <div class="card kpi"><span class="mute small">With geometry</span><b>18,354</b><span><span class="b ok">99.5% mapped</span></span></div>
+    <div class="card kpi"><span class="mute small">Parcels without PIN</span><b id="kNoPin">312</b><span><a class="b warn" href="#pin-assignment" style="text-decoration:none">Needs assignment</a></span></div>
+    <div class="card kpi"><span class="mute small">Buildings</span><b>9,874</b><span class="mute small">Linked to parcels</span></div>
+    <div class="card kpi"><span class="mute small">Businesses linked</span><b>1,206</b><span class="mute small">From BPLS import</span></div>
+  </div>
+  <div class="dgrid">
+    <div class="card"><div class="chead"><div><h2>Inventory by barangay</h2><div class="mute small">Select a barangay to open it on the tax map</div></div><span class="b info">Phase 1–3 MVP</span></div>
+      <div class="scroll"><table class="stack"><thead><tr><th>Barangay</th><th>Parcels</th><th>No PIN</th><th>No geometry</th><th>Buildings</th><th>Mapping coverage</th></tr></thead><tbody id="brgyRows"></tbody></table></div>
+      <div style="padding:12px 18px;border-top:1px solid var(--line);font-weight:600;color:var(--head);font-size:13px">Total · 18,452 parcels · 312 without PIN · 98 without geometry</div></div>
+    <div style="display:grid;gap:20px;align-content:start">
+      <div class="card"><div class="chead"><h2>Data quality checks</h2></div><div class="list">
+        <div class="li"><div><b class="small">Overlapping parcels</b><div class="mute small">14 overlaps above 0.5 m² tolerance</div></div><span class="b bad">Review</span></div>
+        <div class="li"><div><b class="small">Area mismatch</b><div class="mute small">37 parcels differ &gt;5% from titled area</div></div><span class="b warn">37</span></div>
+        <div class="li"><div><b class="small">Duplicate owners</b><div class="mute small">22 likely duplicate owner records</div></div><span class="b warn">22</span></div>
+        <div class="li"><div><b class="small">LGU isolation tests</b><div class="mute small">All tenant isolation tests passing</div></div><span class="b ok">OK</span></div></div></div>
+      <div class="card"><div class="chead"><h2>Recent activity</h2><span class="mute small">Audit log</span></div><div class="list" id="activity"></div></div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.ws{display:grid;grid-template-columns:270px minmax(0,1fr) 370px;height:calc(100vh - 150px);min-height:620px}
+.lp,.rp{background:var(--card);overflow:auto}.lp{border-right:1px solid var(--line);padding:18px;display:grid;gap:14px;align-content:start}.rp{border-left:1px solid var(--line);display:flex;flex-direction:column}
+.sec{font-size:11px;font-weight:700;color:var(--mute);letter-spacing:.08em}
+.lyr{display:flex;align-items:center;gap:10px;font-size:13px;min-height:28px;cursor:pointer}.lyr input{width:16px;height:16px;accent-color:var(--navy)}.lyr .sw{width:12px;height:12px;border-radius:2px}.lyr em{font-style:normal;margin-left:auto;color:var(--mute);font-size:12px}
+.seg{display:flex;background:var(--soft);border-radius:6px;padding:3px}.seg button{flex:1;border:0;background:none;padding:7px 4px;border-radius:4px;font-size:12px;font-weight:600;color:var(--mute);cursor:pointer;min-height:34px}.seg button.on{background:var(--card);color:var(--head);box-shadow:0 1px 2px #0002}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tools button{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:8px 10px;font-size:13px;font-weight:500;cursor:pointer;min-height:40px;text-align:left}.tools button.on{border-color:var(--blue);background:var(--blueBg);color:var(--blue);font-weight:600}
+.tg{display:flex;align-items:center;gap:10px;font-size:13px;cursor:pointer}.tg span{flex:1}.tg small{display:block;color:var(--mute);font-size:11px}.tg input{appearance:none;width:36px;height:20px;border-radius:10px;background:#C5CDD8;position:relative;cursor:pointer;flex:none;margin:0}.tg input::after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:#fff;top:2px;left:2px;transition:.15s}.tg input:checked{background:var(--green)}.tg input:checked::after{left:18px}
+.mapw{position:relative;background:var(--mapbg);overflow:hidden}#msvg{width:100%;height:100%;display:block;touch-action:none}
+.ov{position:absolute;background:var(--card);border:1px solid var(--line);border-radius:6px;font-size:12px;box-shadow:0 2px 6px #0001}
+#hint{top:14px;left:14px;display:flex;align-items:center;gap:10px;padding:6px 8px 6px 12px;font-weight:500;max-width:calc(100% - 200px);flex-wrap:wrap}#hint button{min-height:30px;padding:0 10px;font-size:12px}
+#bmap{top:14px;right:14px;display:flex;padding:3px}#bmap button{border:0;background:none;padding:5px 10px;border-radius:4px;font-weight:600;font-size:12px;color:var(--mute);cursor:pointer}#bmap button.on{background:var(--navy);color:#fff}
+#zoom{top:58px;right:14px;display:grid}#zoom button{width:36px;height:36px;border:0;background:none;font-size:18px;cursor:pointer}#zoom button+button{border-top:1px solid var(--line)}
+#legend{left:14px;bottom:14px;padding:10px 14px 10px 12px;display:grid;gap:5px}#legend div{display:flex;gap:8px;align-items:center}#legend i{width:14px;height:10px;border:1px solid #7A6A45}
+#scale{right:14px;bottom:14px;padding:6px 10px;display:flex;gap:10px;align-items:center}#scale i{width:70px;height:6px;border:2px solid var(--ink);border-top:0}
+#msvg path.pc{stroke:#7A6A45;stroke-width:.8;cursor:pointer}#msvg path.pc:hover{stroke:#1F5FAD;stroke-width:1.6}#msvg path.pc.draft{stroke-dasharray:4 3;stroke:#8A5300;stroke-width:1.4}#msvg path.pc.sel{stroke:#1F5FAD;stroke-width:3}#msvg path.pc.mA{stroke:#C9A227;stroke-width:3}
+.ph{padding:18px 20px 12px;display:grid;gap:8px;border-bottom:1px solid var(--line)}.ph .pin{font:500 21px var(--mono);color:var(--head)}
+.ptabs{display:flex;padding:0 10px;border-bottom:1px solid var(--line)}.ptabs button{border:0;background:none;padding:11px 8px;font-size:12px;font-weight:600;color:var(--mute);border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}.ptabs button.on{color:var(--head);border-bottom-color:var(--navy)}
+.pbody{padding:6px 20px 16px;flex:1;overflow:auto}.kv{display:flex;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}.kv span:first-child{color:var(--mute);margin-right:auto}.kv b{text-align:right}
+.pfoot{display:flex;gap:10px;padding:14px 20px;border-top:1px solid var(--line)}.pfoot .btn{flex:1}
+.empty{display:grid;place-items:center;text-align:center;gap:8px;padding:60px 24px;color:var(--mute)}
+.item{border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-top:10px;font-size:13px;display:grid;gap:2px}
+@media(max-width:1100px){.ws{grid-template-columns:1fr;height:auto}.mapw{height:62vh;order:-1}.lp{border:0;border-top:1px solid var(--line)}.rp{border:0;border-top:1px solid var(--line)}}
+</style>
+<section data-view="tax-map" hidden><div class="ws">
+  <aside class="lp">
+    <div style="display:flex;align-items:center;gap:8px"><b style="color:var(--head)">Layers</b><span class="mute small" style="margin-left:auto">Brgy. San Roque</span></div>
+    <div id="layers" style="display:grid;gap:4px"></div>
+    <div class="sec">COLOUR BY</div>
+    <div class="seg" id="colorBy"><button class="on" data-c="cls">Class</button><button data-c="assess">Assessment</button><button data-c="tax">Tax status</button></div>
+    <div class="sec">DRAWING TOOLS</div>
+    <div class="tools" id="tools">
+      <button data-t="select" class="on">↖ Select</button><button data-t="draw">✎ Draw parcel</button><button data-t="edit">◇ Edit vertices</button><button data-t="split">✂ Split</button><button data-t="merge">⊞ Merge</button><button data-t="measure">📏 Measure</button>
+    </div>
+    <label class="tg"><span>Snapping<small>Vertices · 2.0 m tolerance</small></span><input type="checkbox" id="snap" checked></label>
+    <label class="tg"><span>Overlap check on save<small>Warn before saving</small></span><input type="checkbox" id="ovl" checked></label>
+    <label class="tg"><span>Low-bandwidth mode<small>Simplify geometry, hide imagery</small></span><input type="checkbox" id="lowbw"></label>
+  </aside>
+  <div class="mapw" id="mapw">
+    <svg id="msvg" viewBox="0 0 760 620" preserveAspectRatio="xMidYMid slice" aria-label="Tax map of Barangay San Roque"><g id="world"><g id="gRoads"></g><g id="gParcels"></g><g id="gRiver"></g><g id="gSections"></g><g id="gBrgy"></g><g id="gBldg"></g><g id="gBiz"></g><g id="gLabels"></g><g id="gTmp"></g></g></svg>
+    <div class="ov" id="hint"><span id="hintT">Select mode · click a parcel to view its details</span></div>
+    <div class="ov" id="bmap"><button class="on">Street</button><button data-toast="Satellite imagery is waiting on the government-use licence">Satellite</button><button data-toast="Georeferenced cadastral scan shown at 60% opacity">Scan</button></div>
+    <div class="ov" id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
+    <div class="ov" id="legend"></div>
+    <div class="ov" id="scale"><i></i><b>20 m</b><span class="mono mute" id="coords">14.6512° N, 121.1023° E · EPSG:4326</span></div>
+  </div>
+  <aside class="rp" id="rp"></aside>
+</div></section>
+
+<style>.filters{display:flex;gap:10px;flex-wrap:wrap;padding:0 18px 16px}.filters input,.filters select{height:40px;border:1px solid var(--line);border-radius:6px;padding:0 12px;background:var(--card);font-size:16px}.filters input{flex:1;min-width:200px}</style>
+<section data-view="parcels" hidden><div class="page">
+  <div class="ptitle"><div><h1>Parcels</h1><div class="mute small">Registry of parcels in Barangay San Roque · select a row to open it on the map</div></div><button class="btn" data-toast="Filtered parcels exported to GeoJSON, Shapefile (zip), KML and CSV">Export</button></div>
+  <div class="card"><div class="chead"><h2 id="pcount"></h2></div>
+    <div class="filters"><input id="pq" placeholder="Search PIN, owner or lot no." aria-label="Search parcels"><select id="pcls" aria-label="Classification"><option value="">All classes</option></select><select id="pst" aria-label="Status"><option value="">All statuses</option><option>Assessed</option><option>For appraisal</option><option>Unassessed</option><option>Draft</option></select></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>PIN</th><th>Lot / Block</th><th>Declared owner</th><th>Class</th><th>Area</th><th>Assessment</th><th>Tax status</th></tr></thead><tbody id="prow"></tbody></table></div></div>
+</div></section>
+
+<style>
+.steps{display:flex;gap:0;flex-wrap:wrap}.steps div{flex:1;min-width:150px;display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:3px solid var(--line);font-weight:600;color:var(--mute);font-size:14px}.steps div i{font-style:normal;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--soft);font-size:12px;flex:none}.steps div.on{color:var(--head);border-color:var(--gold)}.steps div.on i{background:var(--navy);color:#fff}.steps div.done i{background:var(--green);color:#fff}
+.igrid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px}@media(max-width:1000px){.igrid{grid-template-columns:1fr}}
+.drop{border:2px dashed var(--line);border-radius:8px;padding:40px 20px;text-align:center;display:grid;gap:10px;justify-items:center;background:var(--bg)}.drop.has{border-color:var(--green);background:var(--greenBg)}
+.istep{padding:20px;display:grid;gap:16px}.iact{display:flex;gap:10px;padding:14px 20px;border-top:1px solid var(--line);justify-content:flex-end;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}.stats div{border:1px solid var(--line);border-radius:6px;padding:12px}.stats b{display:block;font-size:22px}
+.prog{height:10px;background:var(--soft);border-radius:5px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--navy);transition:width .2s}
+td select{height:36px;border:1px solid var(--line);border-radius:6px;background:var(--card);padding:0 8px;font-size:14px}
+</style>
+<section data-view="import" hidden><div class="page">
+  <div class="ptitle"><div><h1>Import data</h1><div class="mute small">Shapefile, GeoJSON, DXF/CAD, Excel or CSV · runs as a background job, nothing is saved until you commit</div></div></div>
+  <div class="igrid">
+    <div class="card"><div class="steps" id="isteps"><div><i>1</i>Upload</div><div><i>2</i>Map columns</div><div><i>3</i>Validate</div><div><i>4</i>Commit</div></div>
+      <div id="ibody"></div><div class="iact" id="iact"></div></div>
+    <div class="card" style="align-self:start"><div class="chead"><h2>Import jobs</h2></div><div class="scroll"><table><thead><tr><th>Job</th><th>File</th><th>Status</th></tr></thead><tbody id="jobs"></tbody></table></div></div>
+  </div>
+</div></section>
+
+<style>
+.pgrid{display:grid;grid-template-columns:320px minmax(0,1fr);gap:20px}@media(max-width:1000px){.pgrid{grid-template-columns:1fr}}
+.dlist button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:12px 18px;cursor:pointer;font-size:13px}.dlist button.on{background:var(--blueBg);box-shadow:inset 3px 0 var(--blue)}
+.pinb{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}.pinb div{display:grid;gap:4px;text-align:center}.pinb small{font-size:11px;color:var(--mute);font-weight:600}.pinb span,.pinb input{font:500 22px var(--mono);padding:10px 12px;border-radius:6px;background:var(--soft);border:1px solid var(--line);color:var(--head);width:auto;text-align:center}.pinb input{width:84px;background:var(--card);border-color:var(--blue)}.pinb em{font:500 22px var(--mono);color:var(--mute);padding-bottom:10px;font-style:normal}.pinb .next{background:var(--amberBg);border-color:var(--gold)}
+</style>
+<section data-view="pin-assignment" hidden><div class="page">
+  <div class="ptitle"><div><h1>PIN assignment</h1><div class="mute small">Template from LGU settings: Province · Municipality · Barangay · Section · Parcel</div></div></div>
+  <div class="pgrid">
+    <div class="card" style="align-self:start"><div class="chead"><div><h2>Parcels without PIN</h2><div class="mute small" id="dcount"></div></div></div><div class="dlist" id="dlist"></div></div>
+    <div style="display:grid;gap:20px;align-content:start">
+      <div class="card" id="pinCard"></div>
+      <div class="card"><div class="chead"><div><h2>Retired PINs</h2><div class="mute small">Kept for history when parcels are split or merged</div></div></div><div class="scroll"><table class="stack"><thead><tr><th>PIN</th><th>Reason</th><th>Replaced by</th><th>Date</th></tr></thead><tbody id="retired"></tbody></table></div></div>
+    </div>
+  </div>
+</div></section>
+
+<style>.rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.rgrid .card{padding:16px 18px;display:grid;gap:8px;align-content:start}</style>
+<section data-view="reports" hidden><div class="page">
+  <div class="ptitle"><div><h1>Reports</h1><div class="mute small">Parcel inventory is live in the MVP; the rest arrive in Phase 7</div></div></div>
+  <div class="card"><div class="chead"><div><h2>Parcel inventory by barangay</h2><div class="mute small">Day 75 report for the Assessor · sample data</div></div><button class="btn p" data-toast="Parcel inventory exported to Excel">Export to Excel</button></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Barangay</th><th>PSGC</th><th>Residential</th><th>Commercial</th><th>Industrial</th><th>Agricultural</th><th>Total</th></tr></thead><tbody id="invRows"></tbody></table></div></div>
+  <div class="rgrid">
+    <div class="card"><b>Assessment roll by barangay</b><span class="mute small">All taxable parcels with assessed values</span><span><span class="b">Phase 7</span></span></div>
+    <div class="card"><b>Tax mapping progress</b><span class="mute small">Parcels mapped per week and per barangay</span><span><span class="b">Phase 7</span></span></div>
+    <div class="card"><b>Delinquency list</b><span class="mute small">From the Treasurer’s payment status sync</span><span><span class="b">Phase 8</span></span></div>
+    <div class="card"><b>DILG / DICT exports</b><span class="mute small">Standard formats for national agencies</span><span><span class="b">Phase 8</span></span></div>
+  </div>
+</div></section>
+
+<style>.sgrid{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px}@media(max-width:860px){.sgrid{grid-template-columns:1fr}}.snav{padding:8px;display:grid;gap:2px;align-self:start}.snav button{text-align:left;border:0;background:none;padding:10px 12px;border-radius:6px;font-weight:500;cursor:pointer;min-height:42px}.snav button.on{background:var(--blueBg);color:var(--head);font-weight:600}.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;padding:0 20px 20px}</style>
+<section data-view="lgu-settings" hidden><div class="page">
+  <div class="ptitle"><div><h1>LGU settings</h1><div class="mute small">Municipality of San Isidro · changes apply to this LGU only and are written to the audit log</div></div></div>
+  <div class="sgrid"><div class="card snav" id="snav"></div><div class="card" id="sbody"></div></div>
+</div></section>
+
+<style>
+#modal{position:fixed;inset:0;background:#071F3D99;display:grid;place-items:center;z-index:50;padding:16px}#modal .card{width:min(560px,100%);max-height:90vh;overflow:auto}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--navyD);color:#fff;padding:12px 18px;border-radius:8px;font-size:14px;z-index:60;box-shadow:0 8px 24px #0004;border-left:4px solid var(--gold);max-width:calc(100% - 32px)}
+</style>
+<div id="modal" hidden></div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('en-US'),peso=n=>'₱ '+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3200);}
+const today=()=>{const d=new Date();return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});};
+const now=()=>new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+
+// ---------- data
+let seed=11;const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280;};
+const CLS={R:{n:'Residential',uv:3750,al:.20,c:'#F6E7A6'},C:{n:'Commercial',uv:8500,al:.50,c:'#F2B6AE'},I:{n:'Industrial',uv:5200,al:.50,c:'#D6C6EC'},A:{n:'Agricultural',uv:180,al:.40,c:'#CFE6C2'},S:{n:'Special',uv:2000,al:.15,c:'#BFD8F0'}};
+const STC={assess:{Assessed:'#BFE3C9','For appraisal':'#FFE2A8',Unassessed:'#F3C0BA',Draft:'#E2E5EA'},tax:{Paid:'#BFD8F0',Unpaid:'#FFE2A8',Delinquent:'#F3C0BA','—':'#E2E5EA'}};
+const OWN=['Dela Cruz, Juan P.','Santos, Ana M.','Reyes, Carlo B.','Garcia, Liza T.','Mendoza, Ramon S.','Bautista, Grace L.','Villanueva, Pedro D.','Navarro, Elena C.','Castillo, Mark R.','Torres, Joy A.','Flores, Nestor V.','Domingo, Rica F.','Salazar, Ben O.','Pascual, Mila G.'];
+const pad=(n,l)=>String(n).padStart(l,'0');
+const mkPin=(s,q)=>`028-09-012-${pad(s,2)}-${pad(q,3)}`;
+const area=pts=>{let a=0;for(let i=0;i<pts.length;i++){const[p,q]=[pts[i],pts[(i+1)%pts.length]];a+=p[0]*q[1]-q[0]*p[1];}return Math.abs(a/2)*0.09;};
+const cen=pts=>[pts.reduce((s,p)=>s+p[0],0)/pts.length,pts.reduce((s,p)=>s+p[1],0)/pts.length];
+const P=[],RET=[{pin:'028-09-012-04-019',why:'Consolidation',by:'028-09-012-04-031',d:'Nov 27, 2026'},{pin:'028-09-012-07-008',why:'Subdivision',by:'028-09-012-07-022, -023',d:'Nov 18, 2026'}];
+const AUD=[['M. Santos','Split parcel 028-09-012-05-014 into 2 lots','10 min ago'],['J. Reyes','Assigned PIN 028-09-004-01-118','42 min ago'],['A. Cruz (Assessor)','Approved manual PIN override','1 hr ago'],['System','Import job #31 committed · 4,701 features','Yesterday']];
+function log(what){AUD.unshift(['M. Santos',what,'Just now']);renderAct();}
+const seqs={};let nid=1;
+const colsX=[[14,214],[240,480],[506,746]],rowsY=[[14,170],[196,404],[430,566]];
+colsX.forEach(([x0,x1],bi)=>rowsY.forEach(([y0,y1],bj)=>{const sec=bj*3+bi+1;seqs[sec]=0;const forced=(bi===2&&bj===2)?'A':(bi===0&&bj===2)?'I':(bi===2&&bj===0)?'S':null;const mid=(y0+y1)/2+(rnd()-.5)*14;
+ [[y0,mid],[mid,y1]].forEach(([ya,yb],ri)=>{let x=x0;while(x<x1-10){let w=forced==='A'?90+rnd()*50:34+rnd()*40;if(x+w>x1-26)w=x1-x;const c=forced||((bj===1&&ri===1)||(bj===2&&ri===0)?(rnd()<.6?'C':'R'):'R');const j=()=>(rnd()-.5)*4;
+ const pts=[[x+j(),ya+j()],[x+w+j(),ya+j()],[x+w+j(),yb+j()],[x+j(),yb+j()]];const draft=rnd()<.05;let p={id:nid++,sec,cls:c,pts,owner:OWN[Math.floor(rnd()*OWN.length)],v:1,hist:[]};
+ if(draft){Object.assign(p,{pin:null,seq:null,assess:'Draft',tax:'—',lot:'—',titled:null});p.hist.push(['Drawn as draft','J. Reyes','Dec 9, 2026']);}
+ else{const q=++seqs[sec];const as=rnd()<.8?'Assessed':rnd()<.5?'For appraisal':'Unassessed';Object.assign(p,{pin:mkPin(sec,q),seq:q,assess:as,tax:as==='Assessed'?(rnd()<.82?'Paid':'Delinquent'):'Unpaid',lot:`Lot ${q}, Blk ${sec}`});p.titled=Math.round(area(pts)*(1+(rnd()-.5)*.04)*100)/100;p.hist.push(['Imported from tax map (job #31)','System','Dec 12, 2026'],['PIN '+p.pin+' assigned','System','Dec 12, 2026']);}
+ p.bld=c==='A'||draft?0:Math.floor(rnd()*3);P.push(p);x+=w;}});}));
+let sel=P.find(p=>p.pin==='028-09-012-05-004')||P[20];
+const byId=id=>P.find(p=>p.id===id);
+
+// ---------- routing
+const VIEWS=['login','dashboard','tax-map','parcels','import','pin-assignment','reports','lgu-settings'];
+function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v='login';$$('[data-view]').forEach(s=>s.hidden=s.dataset.view!==v);$('#hdr').hidden=v==='login';$$('#mods a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));$('#umenu').hidden=true;
+ if(v==='tax-map'){drawMap();renderPanel();}if(v==='parcels')renderParcels();if(v==='pin-assignment')renderPin();if(v==='import')renderImport();window.scrollTo(0,0);}
+addEventListener('hashchange',route);
+$('#loginf').addEventListener('submit',e=>{e.preventDefault();location.hash='dashboard';});
+$('#ubtn').addEventListener('click',()=>$('#umenu').hidden=!$('#umenu').hidden);
+document.addEventListener('click',e=>{const t=e.target.closest('[data-toast]');if(t)toast(t.dataset.toast);});
+$('#gsearch').addEventListener('submit',e=>{e.preventDefault();const q=$('#gq').value.trim().toLowerCase();if(!q)return;const m=P.find(p=>(p.pin||'').includes(q)||p.owner.toLowerCase().includes(q)||p.lot.toLowerCase().includes(q));if(m){sel=m;location.hash='tax-map';drawMap();renderPanel();toast('Found '+(m.pin||'draft parcel')+' · '+m.owner);}else toast('No parcel matches “'+$('#gq').value+'”');});
+
+// ---------- login pattern
+{let s='';for(let r=0;r<12;r++)for(let c=0;c<8;c++){const x=c*80+rnd()*10,y=r*78+rnd()*10,w=66+rnd()*12,h=62+rnd()*10;s+=`<path d="M${x} ${y}L${x+w} ${y+rnd()*8}L${x+w-rnd()*8} ${y+h}L${x+rnd()*6} ${y+h-rnd()*6}Z" fill="none" stroke="#fff"/>`;}$('#pat').innerHTML=s;}
+
+// ---------- dashboard
+const BR=[['Poblacion','045812001',3412,18,4,2904,99],['San Roque','045812012',2786,41,12,1640,96],['Sta. Cruz','045812015',2105,9,0,1388,100],['Bagong Silang','045812003',2960,88,31,1201,91],['Malanday','045812008',1874,22,7,903,97],['Dulong Bayan','045812005',2233,64,19,870,93],['Mabini','045812009',1642,12,3,612,98],['Calumpang','045812004',1440,58,22,356,89]];
+$('#brgyRows').innerHTML=BR.map(([b,,p,np,ng,bl,cv])=>`<tr class="click" data-go="tax-map"><td><b>${b}</b></td><td>${fmt(p)}</td><td>${np>50?`<span class="b warn">${np}</span>`:np}</td><td>${ng}</td><td>${fmt(bl)}</td><td><span class="bar"><i style="width:${cv}%;background:${cv>=97?'var(--green)':cv>=92?'var(--blue)':'var(--gold)'}"></i></span><b>${cv}%</b></td></tr>`).join('');
+$('#brgyRows').addEventListener('click',e=>{if(e.target.closest('tr'))location.hash='tax-map';});
+function renderAct(){$('#activity').innerHTML=AUD.slice(0,5).map(([w,a,t])=>`<div class="li"><span class="dot"></span><div><div class="small">${esc(a)}</div><div class="mute" style="font-size:12px">${esc(w)} · ${esc(t)}</div></div></div>`).join('');}
+renderAct();
+$('#invRows').innerHTML=BR.map(([b,psgc,p])=>{const c=Math.round(p*.09),i=Math.round(p*.02),a=Math.round(p*.11);return `<tr><td><b>${b}</b></td><td class="mono">${psgc}</td><td>${fmt(p-c-i-a)}</td><td>${fmt(c)}</td><td>${fmt(i)}</td><td>${fmt(a)}</td><td><b>${fmt(p)}</b></td></tr>`;}).join('');
+
+// ---------- map
+const svg=$('#msvg'),world=$('#world');let tool='select',colorBy='cls',zoom=1,mergeA=null,drawPts=[],meas=[],drag=null;
+const LAY=[['parcels','Parcels','#F6E7A6',true],['brgy','Barangay boundary','#B42318',true],['sections','Tax map sections','#1F5FAD',true],['bldg','Buildings','#8C6D46',false],['biz','Businesses','#7B3FA0',false],['roads','Roads','#9AA5B4',true]];
+$('#layers').innerHTML=LAY.map(([k,n,c,on])=>`<label class="lyr"><input type="checkbox" data-l="${k}" ${on?'checked':''}><span class="sw" style="background:${c}"></span>${n}<em id="lc-${k}"></em></label>`).join('');
+const LG={parcels:'#gParcels,#gLabels',brgy:'#gBrgy',sections:'#gSections',bldg:'#gBldg',biz:'#gBiz',roads:'#gRoads'};
+function applyLayers(){$$('#layers input').forEach(i=>$$(LG[i.dataset.l]).forEach(g=>g.style.display=i.checked?'':'none'));}
+$('#layers').addEventListener('change',applyLayers);
+const fillOf=p=>colorBy==='cls'?CLS[p.cls].c:colorBy==='assess'?STC.assess[p.assess]:STC.tax[p.tax];
+const dOf=pts=>'M'+pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')+'Z';
+{let r='';for(const x of [227,493])r+=`<rect x="${x-13}" y="-20" width="26" height="660" fill="#C9C3B6"/><rect x="${x-11}" y="-20" width="22" height="660" fill="var(--road)"/>`;for(const y of [183,417])r+=`<rect x="-20" y="${y-13}" width="800" height="26" fill="#C9C3B6"/><rect x="-20" y="${y-11}" width="800" height="22" fill="var(--road)"/>`;
+ r+=`<text x="560" y="187" font-size="9" font-weight="600" fill="#6B7280" letter-spacing="1">GEN. LUNA ST.</text><text x="40" y="421" font-size="9" font-weight="600" fill="#6B7280" letter-spacing="1">RIZAL AVE.</text><text x="497" y="520" font-size="9" font-weight="600" fill="#6B7280" letter-spacing="1" transform="rotate(90 497 520)">MABINI ST.</text>`;$('#gRoads').innerHTML=r;
+ $('#gRiver').innerHTML=`<path d="M-10 600 C 120 572, 220 622, 340 598 S 560 560, 780 590" fill="none" stroke="#A9CBE8" stroke-width="18" stroke-linecap="round"/><text x="330" y="602" font-size="9" font-weight="600" fill="#3F6E99" letter-spacing="1">ILOG SAN ISIDRO</text>`;
+ $('#gBrgy').innerHTML=`<path d="M 120 -10 L 132 300 L 60 470 L 380 520 L 620 480 L 640 260 L 800 210" fill="none" stroke="#B42318" stroke-width="2.5" stroke-dasharray="10 6"/><text x="140" y="230" font-size="11" font-weight="700" fill="#B42318" letter-spacing="1.5">BRGY. SAN ROQUE</text>`;
+ let s='';colsX.forEach(([x0,x1],bi)=>rowsY.forEach(([y0,y1],bj)=>{s+=`<rect x="${x0-3}" y="${y0-3}" width="${x1-x0+6}" height="${y1-y0+6}" fill="none" stroke="#1F5FAD" stroke-width="1.2" stroke-dasharray="4 4"/><text x="${x0+4}" y="${y1-6}" font-size="9" font-weight="700" fill="#1F5FAD" letter-spacing="1">SEC ${pad(bj*3+bi+1,2)}</text>`;}));$('#gSections').innerHTML=s;}
+function drawMap(){
+ $('#gParcels').innerHTML=P.map(p=>`<path class="pc${p.pin?'':' draft'}${p===sel?' sel':''}${p===mergeA?' mA':''}" data-id="${p.id}" d="${dOf(p.pts)}" fill="${fillOf(p)}" ${p===sel?'fill-opacity=".85"':''}/>`).join('');
+ const lowbw=$('#lowbw').checked;
+ $('#gLabels').innerHTML=lowbw?'':P.filter(p=>p.pin).map(p=>{const[c1,c2]=cen(p.pts);return `<text x="${c1}" y="${c2+3}" font-size="8" text-anchor="middle" fill="#5A4A22" font-family="Roboto Mono" pointer-events="none">${pad(p.seq,3)}</text>`;}).join('')+(sel?selTag():'');
+ $('#gBldg').innerHTML=P.filter(p=>p.bld).map(p=>{const[c1,c2]=cen(p.pts);return `<rect x="${c1-7}" y="${c2-12}" width="14" height="10" fill="#8C6D46" opacity=".75" pointer-events="none"/>`;}).join('');
+ $('#gBiz').innerHTML=P.filter(p=>p.cls==='C').map(p=>{const[c1,c2]=cen(p.pts);return `<circle cx="${c1+8}" cy="${c2+8}" r="4" fill="#7B3FA0" stroke="#fff" pointer-events="none"/>`;}).join('');
+ $('#lc-parcels').textContent=P.length;$('#lc-bldg').textContent=P.reduce((s,p)=>s+p.bld,0);$('#lc-biz').textContent=P.filter(p=>p.cls==='C').length;
+ drawTmp();applyLayers();renderLegend();
+}
+function selTag(){const ys=sel.pts.map(p=>p[1]),xs=sel.pts.map(p=>p[0]);const cx=(Math.min(...xs)+Math.max(...xs))/2,y=Math.min(...ys)-8;const t=sel.pin||'Draft · no PIN';const w=t.length*6.2+16;return `<g pointer-events="none"><rect x="${cx-w/2}" y="${y-20}" width="${w}" height="18" rx="4" fill="#0B2E59"/><text x="${cx}" y="${y-8}" font-size="10" text-anchor="middle" fill="#fff" font-family="Roboto Mono">${t}</text></g>`;}
+function drawTmp(){let s='';if(tool==='draw'&&drawPts.length){s+=`<polyline points="${drawPts.map(p=>p.join(',')).join(' ')}" fill="#1F5FAD22" stroke="#1F5FAD" stroke-width="2" stroke-dasharray="5 3"/>`+drawPts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="${i===0?5:3.5}" fill="${i===0?'#C9A227':'#fff'}" stroke="#1F5FAD" stroke-width="1.5"/>`).join('');}
+ if(tool==='edit'&&sel)s+=sel.pts.map((p,i)=>`<circle class="vh" data-v="${i}" cx="${p[0]}" cy="${p[1]}" r="6" fill="#fff" stroke="#1F5FAD" stroke-width="2" style="cursor:grab"/>`).join('');
+ if(tool==='measure'&&meas.length){s+=meas.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#B42318"/>`).join('');if(meas.length===2){const d=Math.hypot(meas[1][0]-meas[0][0],meas[1][1]-meas[0][1])*.3;s+=`<line x1="${meas[0][0]}" y1="${meas[0][1]}" x2="${meas[1][0]}" y2="${meas[1][1]}" stroke="#B42318" stroke-width="2" stroke-dasharray="6 3"/><rect x="${(meas[0][0]+meas[1][0])/2-28}" y="${(meas[0][1]+meas[1][1])/2-22}" width="56" height="16" rx="3" fill="#B42318"/><text x="${(meas[0][0]+meas[1][0])/2}" y="${(meas[0][1]+meas[1][1])/2-11}" font-size="10" text-anchor="middle" fill="#fff" font-weight="600">${d.toFixed(2)} m</text>`;}}
+ $('#gTmp').innerHTML=s;}
+function renderLegend(){const items=colorBy==='cls'?Object.entries(CLS).map(([k,v])=>[v.c,v.n+' ('+k+')']):Object.entries(STC[colorBy]).map(([k,v])=>[v,k==='—'?'No status (draft)':k]);$('#legend').innerHTML=`<b class="sec">${colorBy==='cls'?'CLASSIFICATION':colorBy==='assess'?'ASSESSMENT STATUS':'TAX STATUS'}</b>`+items.map(([c,n])=>`<div><i style="background:${c}"></i>${n}</div>`).join('')+`<div><i style="background:#fff;border:1.5px dashed #8A5300"></i>Draft, no PIN</div>`;}
+const HINT={select:'Select mode · click a parcel to view its details',draw:'Draw parcel · click to add vertices, click the gold point to close the shape',edit:'Edit vertices · drag a white handle on the selected parcel',split:'Split · click a parcel to cut it into two lots',merge:'Merge · click two adjacent parcels in the same row',measure:'Measure · click two points on the map'};
+function setTool(t){tool=t;drawPts=[];meas=[];mergeA=null;$$('#tools button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('#hintT').textContent=HINT[t];$('#hint').querySelectorAll('button').forEach(b=>b.remove());if(t==='draw'){const b=document.createElement('button');b.className='btn';b.textContent='Cancel';b.onclick=()=>setTool('select');$('#hint').append(b);}drawMap();}
+$('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTool(b.dataset.t);});
+$('#colorBy').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;colorBy=b.dataset.c;$$('#colorBy button').forEach(x=>x.classList.toggle('on',x===b));drawMap();});
+$('#lowbw').addEventListener('change',()=>{drawMap();toast($('#lowbw').checked?'Low-bandwidth mode on · labels and imagery hidden':'Low-bandwidth mode off');});
+function setZoom(z){zoom=Math.max(1,Math.min(3,z));world.setAttribute('transform',`translate(${380*(1-zoom)} ${310*(1-zoom)}) scale(${zoom})`);}
+$('#zin').onclick=()=>setZoom(zoom+.5);$('#zout').onclick=()=>setZoom(zoom-.5);
+const sp=e=>{const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const r=pt.matrixTransform(world.getScreenCTM().inverse());return [r.x,r.y];};
+const inside=(pt,poly)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const[xi,yi]=poly[i],[xj,yj]=poly[j];if(((yi>pt[1])!==(yj>pt[1]))&&(pt[0]<(xj-xi)*(pt[1]-yi)/(yj-yi)+xi))c=!c;}return c;};
+svg.addEventListener('mousemove',e=>{const[x,y]=sp(e);$('#coords').textContent=`${(14.6560-y*0.0000027).toFixed(4)}° N, ${(121.0990+x*0.0000028).toFixed(4)}° E · EPSG:4326`;});
+svg.addEventListener('pointerdown',e=>{if(tool!=='edit')return;const h=e.target.closest('.vh');if(!h)return;drag=+h.dataset.v;svg.setPointerCapture(e.pointerId);e.preventDefault();});
+svg.addEventListener('pointermove',e=>{if(drag===null)return;let pt=sp(e);if($('#snap').checked){let best=null,bd=6.7;for(const p of P){if(p===sel)continue;for(const v of p.pts){const d=Math.hypot(v[0]-pt[0],v[1]-pt[1]);if(d<bd){bd=d;best=v;}}}if(best)pt=[best[0],best[1]];}sel.pts[drag]=pt;drawMap();});
+svg.addEventListener('pointerup',()=>{if(drag===null)return;drag=null;sel.v++;sel.hist.unshift(['Boundary edited · geometry v'+sel.v+' saved','M. Santos',today()]);log('Edited boundary of '+(sel.pin||'draft parcel'));renderPanel();toast('Vertex moved · old shape kept in geometry history');});
+svg.addEventListener('click',e=>{if(drag!==null)return;const path=e.target.closest('path.pc');const p=path?byId(+path.dataset.id):null;
+ if(tool==='select'||tool==='edit'){if(p){sel=p;drawMap();renderPanel();}return;}
+ if(tool==='measure'){if(meas.length===2)meas=[];meas.push(sp(e));drawTmp();return;}
+ if(tool==='draw'){const pt=sp(e);if(drawPts.length>=3&&Math.hypot(pt[0]-drawPts[0][0],pt[1]-drawPts[0][1])<9)return finishDraw();drawPts.push(pt);drawTmp();return;}
+ if(tool==='split'&&p)return splitP(p);
+ if(tool==='merge'&&p){if(!mergeA){mergeA=p;drawMap();$('#hintT').textContent='Merge · now click the neighbouring parcel';return;}if(p===mergeA)return;mergeP(mergeA,p);}});
+function finishDraw(){const pts=drawPts.slice();const hit=$('#ovl').checked&&P.find(q=>pts.some(v=>inside(v,q.pts)));const np={id:nid++,sec:5,cls:'R',pts,owner:'— (not yet linked)',v:1,pin:null,seq:null,assess:'Draft',tax:'—',lot:'—',titled:null,bld:0,hist:[['Drawn as draft','M. Santos',today()]]};
+ for(let s=1;s<=9;s++){const[bx,by]=[colsX[(s-1)%3],rowsY[Math.floor((s-1)/3)]];const c=cen(pts);if(c[0]>=bx[0]&&c[0]<=bx[1]&&c[1]>=by[0]&&c[1]<=by[1])np.sec=s;}
+ P.push(np);sel=np;log('Drew new draft parcel in Section '+pad(np.sec,2));setTool('select');renderPanel();
+ toast(hit?'Overlap with '+(hit.pin||'a draft parcel')+' · saved as Draft, flagged for review':'New parcel saved as Draft · '+area(pts).toFixed(2)+' m² · assign a PIN next');}
+function retire(p,why,by){if(p.pin)RET.unshift({pin:p.pin,why,by,d:today()});}
+function splitP(p){const[a,b,c,d]=p.pts.length===4?p.pts:[p.pts[0],p.pts[1],p.pts[2],p.pts[p.pts.length-1]];const m1=[(a[0]+b[0])/2,(a[1]+b[1])/2],m2=[(d[0]+c[0])/2,(d[1]+c[1])/2];
+ const mk=pts=>({id:nid++,sec:p.sec,cls:p.cls,pts,owner:p.owner,v:1,pin:null,seq:null,assess:'Draft',tax:'—',lot:'—',titled:null,bld:0,hist:[['Created by subdivision of '+(p.pin||'draft'),'M. Santos',today()]]});
+ const k1=mk([a,m1,m2,d]),k2=mk([m1,b,c,m2]);retire(p,'Subdivision','new lots, PIN pending');P.splice(P.indexOf(p),1,k1,k2);sel=k1;log('Split parcel '+(p.pin||'draft')+' into 2 lots');setTool('select');renderPanel();toast('Split into 2 draft lots · parent PIN retired · assign new PINs in PIN Assignment');}
+function mergeP(a,b){const near=(u,v)=>Math.hypot(u[0]-v[0],u[1]-v[1])<8;let L=a,R=b;if(near(b.pts[1],a.pts[0]))[L,R]=[b,a];if(!(near(L.pts[1],R.pts[0])&&near(L.pts[2],R.pts[3]))){mergeA=null;drawMap();$('#hintT').textContent=HINT.merge;return toast('These parcels are not adjacent · pick neighbours in the same row');}
+ const m={id:nid++,sec:L.sec,cls:L.cls,pts:[L.pts[0],R.pts[1],R.pts[2],L.pts[3]],owner:L.owner,v:1,pin:null,seq:null,assess:'Draft',tax:'—',lot:'—',titled:null,bld:L.bld,hist:[['Consolidated from '+(L.pin||'draft')+' and '+(R.pin||'draft'),'M. Santos',today()]]};
+ retire(L,'Consolidation','merged lot, PIN pending');retire(R,'Consolidation','merged lot, PIN pending');P.splice(P.indexOf(L),1,m);P.splice(P.indexOf(R),1);sel=m;log('Merged '+(L.pin||'draft')+' and '+(R.pin||'draft'));setTool('select');renderPanel();toast('Parcels merged into one draft lot · old PINs retired');}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#modal').hidden)$('#modal').hidden=true;else if(tool!=='select')setTool('select');}});
+
+// ---------- parcel panel
+let ptab='Info';
+function renderPanel(){const p=sel,rp=$('#rp');if(!p){rp.innerHTML='<div class="empty">Select a parcel on the map</div>';return;}
+ const ar=area(p.pts),cl=CLS[p.cls],mv=ar*cl.uv,av=mv*cl.al,diff=p.titled?((ar-p.titled)/p.titled*100):null;
+ const tabs=['Info','Buildings','Business','History','FAAS/TD','Docs'];
+ const ab={Assessed:'ok','For appraisal':'warn',Unassessed:'bad',Draft:''}[p.assess],tb={Paid:'info',Delinquent:'bad',Unpaid:'warn','—':''}[p.tax];
+ let body='';
+ if(ptab==='Info')body=[['Barangay','San Roque'],['Tax map section','Section '+pad(p.sec,2)],['Lot / Block',p.lot],['Survey no.',p.pin?'Psd-04-0'+(12000+p.id):'—'],['Title no.',p.pin?'TCT No. 2019'+pad(p.id*37,6):'—'],['Declared owner',p.owner],['Classification',cl.n+' ('+p.cls+')'],['Titled area',p.titled?p.titled.toFixed(2)+' m²':'—']].map(([k,v])=>`<div class="kv"><span>${k}</span><b class="${/no\./.test(k)?'mono':''}">${esc(v)}</b></div>`).join('')
+  +`<div class="kv"><span>Mapped area</span>${diff!==null?`<span class="b ${Math.abs(diff)>5?'warn':'ok'}">${diff>=0?'+':''}${diff.toFixed(1)}%</span>`:''}<b>${ar.toFixed(2)} m²</b></div>`
+  +`<div class="kv"><span>Geometry version</span><b>v${p.v}</b></div><div class="item" style="background:var(--bg)"><b>Geometry</b><span class="mute" style="font-size:12px">Stored in EPSG:4326 · area computed in UTM 51N (EPSG:32651)</span></div>`;
+ if(ptab==='Buildings')body=p.bld?Array.from({length:p.bld},(_,i)=>`<div class="item"><b>Bldg ${i+1} · ${i?'Storage shed':'Single-detached dwelling'}</b><span class="mute">${i?'1 floor · 18 m² · built 2012 · light materials':'2 floors · '+Math.round(ar*.45)+' m² · built 2008 · concrete, GI roof'}</span><span><span class="b ${i?'':'ok'}">${i?'For appraisal':'Assessed'}</span></span></div>`).join('')+'<button class="btn" style="margin-top:12px;width:100%" data-toast="Draw a footprint or point on the map to add a building">+ Add building</button>':'<div class="empty">No buildings recorded on this parcel<button class="btn" data-toast="Draw a footprint or point on the map to add a building">+ Add building</button></div>';
+ if(ptab==='Business')body=p.cls==='C'?`<div class="item"><b>${esc(p.owner.split(',')[0])} General Merchandise</b><span class="mute">Permit no. BP-2026-0${400+p.id} · DTI registered · Active</span><span class="mute">Matched from BPLS import by address</span></div>`:'<div class="empty">No businesses linked<span class="small">Businesses come from the BPLS import and appear on commercial parcels</span></div>';
+ if(ptab==='History')body=p.hist.map(([w,b,d])=>`<div class="item"><b>${esc(w)}</b><span class="mute">${esc(b)} · ${esc(d)}</span></div>`).join('');
+ if(ptab==='FAAS/TD')body=p.pin?`<div class="item" style="background:var(--bg)"><b>Land FAAS · preview</b><span class="mute" style="font-size:12px">Computed from SMV Ord. No. 2024-07 · full FAAS workflow arrives in Phase 5</span></div>`+[['Area',ar.toFixed(2)+' m²'],['Unit value ('+p.cls+')',peso(cl.uv)+' /m²'],['Market value',peso(mv)],['Assessment level',(cl.al*100)+'%'],['Assessed value',peso(av)],['Basic tax (1%)',peso(av*.01)],['SEF (1%)',peso(av*.01)],['Current TD','TD 2027-012-0'+pad(p.id*3,4)],['Previous TD','TD 2024-012-0'+pad(p.id*3-1,4)]].map(([k,v])=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`).join(''):'<div class="empty">A FAAS needs a PIN first<a class="btn" href="#pin-assignment" style="text-decoration:none">Assign PIN</a></div>';
+ if(ptab==='Docs')body=p.pin?['Transfer Certificate of Title (PDF)','Approved survey plan (PDF)','Deed of absolute sale (scan)'].slice(0,1+p.id%3).map(d=>`<div class="item"><b>${d}</b><span class="mute">Uploaded by J. Reyes · Dec 12, 2026</span></div>`).join('')+'<button class="btn" style="margin-top:12px;width:100%" data-toast="Upload titles, deeds or survey plans as PDF or image">+ Upload document</button>':'<div class="empty">No documents yet</div>';
+ rp.innerHTML=`<div class="ph"><div style="display:flex;align-items:center"><span class="sec">PARCEL DETAILS</span><span class="mute small" style="margin-left:auto">${esc(p.lot)}</span></div><div class="pin">${p.pin||'No PIN · Draft'}</div><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="b ${ab}">${p.assess}</span>${p.tax!=='—'?`<span class="b ${tb}">Tax ${p.tax.toLowerCase()} · 2026</span>`:''}<span class="b">${cl.n}</span></div></div>
+ <div class="ptabs scroll">${tabs.map(t=>`<button class="${t===ptab?'on':''}" data-pt="${t}">${t}${t==='Buildings'&&p.bld?' '+p.bld:''}</button>`).join('')}</div>
+ <div class="pbody">${body}</div>
+ <div class="pfoot">${p.pin?'<button class="btn" id="hBtn">View history</button>':'<a class="btn g" href="#pin-assignment" style="text-decoration:none">Assign PIN</a>'}<button class="btn p" id="eBtn">Edit parcel</button></div>`;}
+$('#rp').addEventListener('click',e=>{const t=e.target.closest('[data-pt]');if(t){ptab=t.dataset.pt;renderPanel();}if(e.target.id==='hBtn'){ptab='History';renderPanel();}if(e.target.id==='eBtn')editModal();});
+function editModal(){const p=sel;const m=$('#modal');m.innerHTML=`<form class="card" id="ef"><div class="chead"><div><h2>Edit parcel</h2><div class="mute small mono">${p.pin||'Draft parcel'}</div></div></div><div class="form">
+ <label class="f">Declared owner<input name="owner" value="${esc(p.owner)}"></label><label class="f">Classification<select name="cls">${Object.entries(CLS).map(([k,v])=>`<option value="${k}" ${k===p.cls?'selected':''}>${v.n} (${k})</option>`).join('')}</select></label>
+ <label class="f">Lot / Block<input name="lot" value="${esc(p.lot)}"></label><label class="f">Assessment status<select name="assess">${['Assessed','For appraisal','Unassessed','Draft'].map(s=>`<option ${s===p.assess?'selected':''}>${s}</option>`).join('')}</select></label></div>
+ <div class="note" style="margin:0 20px 16px"><span>ⓘ</span><span>You are signed in as Tax Mapper. Every save is written to the audit log with before and after values.</span></div>
+ <div class="iact"><button type="button" class="btn" id="ec">Cancel</button><button class="btn p">Save changes</button></div></form>`;m.hidden=false;m.querySelector('input').focus();
+ $('#ec').onclick=()=>m.hidden=true;$('#ef').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const ch=[];for(const k of ['owner','cls','lot','assess']){if(f.get(k)!==p[k]){ch.push(k);p[k]=f.get(k);}}m.hidden=true;if(ch.length){p.hist.unshift(['Attributes edited ('+ch.join(', ')+')','M. Santos',today()]);log('Edited '+ch.join(', ')+' of '+(p.pin||'draft parcel'));}drawMap();renderPanel();toast(ch.length?'Saved · written to audit log':'No changes to save');};}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')e.target.hidden=true;});
+
+// ---------- parcels registry
+$('#pcls').innerHTML+=Object.entries(CLS).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
+function renderParcels(){const q=$('#pq').value.trim().toLowerCase(),c=$('#pcls').value,s=$('#pst').value;const L=P.filter(p=>(!q||(p.pin||'').includes(q)||p.owner.toLowerCase().includes(q)||p.lot.toLowerCase().includes(q))&&(!c||p.cls===c)&&(!s||p.assess===s));
+ $('#pcount').textContent=L.length+' of '+P.length+' parcels';
+ $('#prow').innerHTML=L.map(p=>`<tr class="click" data-id="${p.id}"><td class="mono">${p.pin||'<span class="b warn">No PIN</span>'}</td><td>${esc(p.lot)}</td><td>${esc(p.owner)}</td><td>${CLS[p.cls].n}</td><td>${area(p.pts).toFixed(2)} m²</td><td><span class="b ${{Assessed:'ok','For appraisal':'warn',Unassessed:'bad',Draft:''}[p.assess]}">${p.assess}</span></td><td>${p.tax}</td></tr>`).join('');}
+['#pq','#pcls','#pst'].forEach(s=>$(s).addEventListener('input',renderParcels));
+$('#prow').addEventListener('click',e=>{const r=e.target.closest('tr');if(!r)return;sel=byId(+r.dataset.id);ptab='Info';location.hash='tax-map';});
+
+// ---------- PIN assignment
+let dsel=null,override=false;
+const nextSeq=s=>Math.max(0,...P.filter(p=>p.sec===s&&p.seq).map(p=>p.seq))+1;
+function mini(p){const xs=p.pts.map(v=>v[0]),ys=p.pts.map(v=>v[1]);const x0=Math.min(...xs)-6,y0=Math.min(...ys)-6,w=Math.max(...xs)-x0+6,h=Math.max(...ys)-y0+6;return `<svg viewBox="${x0} ${y0} ${w} ${h}" width="150" height="120" style="background:var(--mapbg);border-radius:6px;flex:none"><path d="${dOf(p.pts)}" fill="${CLS[p.cls].c}" stroke="#1F5FAD" stroke-width="${Math.max(w,h)/60}"/></svg>`;}
+function renderPin(){const D=P.filter(p=>!p.pin);$('#kNoPin').textContent=309+D.length;$('#dcount').textContent=D.length+' draft parcels in Brgy. San Roque';if(!D.includes(dsel))dsel=D[0]||null;
+ $('#dlist').innerHTML=D.length?D.map(p=>`<button class="${p===dsel?'on':''}" data-id="${p.id}"><b>Draft #${p.id}</b> · Section ${pad(p.sec,2)}<br><span class="mute">${esc(p.owner)} · ${area(p.pts).toFixed(1)} m²</span></button>`).join(''):'<div class="empty">All parcels have a PIN</div>';
+ const c=$('#pinCard');if(!dsel){c.innerHTML='<div class="empty"><b style="color:var(--ink)">Nothing to assign</b>Split, merge or draw a parcel on the Tax Map to create drafts.</div>';}
+ else{const n=nextSeq(dsel.sec);c.innerHTML=`<div class="chead"><div><h2>Assign PIN · Draft #${dsel.id}</h2><div class="mute small">${esc(dsel.owner)} · ${CLS[dsel.cls].n} · ${area(dsel.pts).toFixed(2)} m²</div></div><a class="btn" href="#tax-map" id="showMap" style="text-decoration:none">Show on map</a></div>
+ <div style="display:flex;gap:20px;padding:0 20px 20px;flex-wrap:wrap;align-items:center">${mini(dsel)}<div style="display:grid;gap:14px;flex:1">
+ <div class="pinb"><div><small>PROVINCE</small><span>028</span></div><em>-</em><div><small>MUNICIPALITY</small><span>09</span></div><em>-</em><div><small>BARANGAY</small><span>012</span></div><em>-</em><div><small>SECTION</small><span>${pad(dsel.sec,2)}</span></div><em>-</em><div><small>PARCEL</small>${override?`<input id="pov" value="${pad(n,3)}" maxlength="3" inputmode="numeric" aria-label="Parcel number">`:`<span class="next">${pad(n,3)}</span>`}</div></div>
+ <div class="small mute">Next free number in Section ${pad(dsel.sec,2)} is <b class="mono">${pad(n,3)}</b>. The counter is locked while you assign, so no two users get the same number.</div>
+ <label class="tg" style="max-width:420px"><span>Manual override<small>Needs Assessor approval before the PIN is final</small></span><input type="checkbox" id="ovr" ${override?'checked':''}></label>
+ ${override?'<label class="f" style="max-width:420px">Reason for override<input id="ovReason" placeholder="e.g. match PIN on existing Tax Declaration"></label>':''}
+ <div id="pinErr" class="small" style="color:var(--red)"></div>
+ <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn ${override?'g':'p'}" id="assign">${override?'Submit for approval':'Assign PIN'}</button></div></div></div>`;}
+ $('#retired').innerHTML=RET.map(r=>`<tr><td class="mono">${r.pin}</td><td>${r.why}</td><td class="mono">${esc(r.by)}</td><td>${r.d}</td></tr>`).join('');}
+$('#dlist').addEventListener('click',e=>{const b=e.target.closest('button');if(b){dsel=byId(+b.dataset.id);override=false;renderPin();}});
+$('#pinCard').addEventListener('change',e=>{if(e.target.id==='ovr'){override=e.target.checked;renderPin();}});
+$('#pinCard').addEventListener('click',e=>{if(e.target.id==='showMap'){sel=dsel;return;}if(e.target.id!=='assign')return;const s=dsel.sec;let q=nextSeq(s);
+ if(override){const v=+($('#pov').value||0);if(!v||v>999)return $('#pinErr').textContent='Enter a parcel number from 001 to 999.';if(P.some(p=>p.pin===mkPin(s,v))||RET.some(r=>r.pin===mkPin(s,v)))return $('#pinErr').textContent='PIN '+mkPin(s,v)+' is already in use or retired. PINs must be unique in the LGU.';if(!$('#ovReason').value.trim())return $('#pinErr').textContent='Give a reason so the Assessor can review the override.';q=v;}
+ const p=dsel;p.pin=mkPin(s,q);p.seq=q;p.lot=`Lot ${q}, Blk ${s}`;p.assess='For appraisal';p.tax='Unpaid';p.hist.unshift([override?'PIN '+p.pin+' requested by override · pending Assessor approval':'PIN '+p.pin+' assigned','M. Santos',today()]);
+ log((override?'Requested override PIN ':'Assigned PIN ')+p.pin);toast(override?'Override sent to the Assessor for approval · '+p.pin:'PIN '+p.pin+' assigned');override=false;dsel=null;renderPin();});
+
+// ---------- import
+let istep=1,ifile=null,iprog=0;
+const JOBS=[['#31','SanIsidro_TaxMap_2019.zip','Committed','ok'],['#30','Owners_masterlist.xlsx','Committed','ok'],['#29','Brgy_boundaries.geojson','Committed','ok'],['#28','Poblacion_cad.dxf','Failed · 3 open polylines','bad']];
+const FMT={zip:'Shapefile (zipped)',shp:'Shapefile',geojson:'GeoJSON',json:'GeoJSON',dxf:'DXF / CAD',csv:'CSV attributes',xlsx:'Excel attributes'};
+const MAP=[['PIN_NO','PIN'],['LOT_NO','Lot no.'],['BLK_NO','Block no.'],['SURVEY','Survey no.'],['TCT_NO','Title no.'],['OWNER','Owner name'],['CLASS','Classification'],['AREA_SQM','Titled area'],['BRGY','Barangay'],['REMARKS','(skip)']];
+const FIELDS=['PIN','Lot no.','Block no.','Survey no.','Title no.','Owner name','Classification','Titled area','Barangay','(skip)'];
+const ISS=[['Error','#1043','Self-intersecting polygon','Repair geometry'],['Error','#2210','Duplicate PIN 028-09-012-03-017','Review manually'],['Warning','#0588','Mapped area 7.2% larger than titled area','Flag for review'],['Warning','#3391','Owner name not found in registry','Create owner'],['Error','#4102','Outside LGU boundary','Skip row'],['Warning','#1290','Classification code “RES” mapped to R','Accept']];
+function renderImport(){$$('#isteps div').forEach((d,i)=>{d.className=i+1===istep?'on':i+1<istep?'done':'';d.querySelector('i').textContent=i+1<istep?'✓':i+1;});
+ const b=$('#ibody'),a=$('#iact');const ext=ifile?ifile.split('.').pop().toLowerCase():'';
+ if(istep===1){b.innerHTML=`<div class="istep"><label class="drop ${ifile?'has':''}"><b style="font-size:16px">${ifile?esc(ifile):'Drop a file here or choose one'}</b><span class="mute small">${ifile?(FMT[ext]||'Unrecognised format')+' · ready to read':'.zip (Shapefile), .geojson, .dxf, .csv or .xlsx · up to 200 MB'}</span><input type="file" id="ifin" accept=".zip,.shp,.geojson,.json,.dxf,.csv,.xlsx" style="max-width:260px"></label>
+  <button class="btn" id="isample" style="justify-self:start">Use sample file: SanIsidro_TaxMap_2019.zip</button>
+  ${ifile?`<div class="note"><span>🧭</span><span><b>Coordinate system detected:</b> PRS92 / Philippines Zone III (EPSG:3123). Features will be reprojected to WGS84 (EPSG:4326) for storage.</span></div>`:''}</div>`;
+  a.innerHTML=`<button class="btn p" id="inext" ${ifile?'':'disabled'}>Next: map columns</button>`;}
+ if(istep===2){b.innerHTML=`<div class="istep"><div style="display:flex;gap:16px;flex-wrap:wrap"><label class="f" style="flex:1;min-width:220px">Source coordinate system<select><option>PRS92 / Philippines Zone III (EPSG:3123) · detected</option><option>Luzon 1911 / Philippines Zone III (EPSG:25393)</option><option>WGS 84 / UTM 51N (EPSG:32651)</option></select></label><label class="f" style="flex:1;min-width:220px">Import into<select><option>Barangay San Roque</option><option>Match by BRGY column</option></select></label></div>
+  <div class="scroll" style="border:1px solid var(--line);border-radius:6px"><table><thead><tr><th>Source field</th><th>Sample value</th><th>Parcel field</th></tr></thead><tbody>${MAP.map(([s,f],i)=>`<tr><td class="mono">${s}</td><td class="mute">${['028-09-012-03-017','17','3','Psd-04-012211','2019000881','SANTOS, ANA M.','RES','312.50','SAN ROQUE','for verification'][i]}</td><td><select aria-label="Map ${s}">${FIELDS.map(o=>`<option ${o===f?'selected':''}>${o}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></div>`;
+  a.innerHTML=`<button class="btn" id="iback">Back</button><button class="btn p" id="inext">Next: validate</button>`;}
+ if(istep===3){b.innerHTML=`<div class="istep"><div class="stats"><div><span class="mute small">Features read</span><b>4,812</b></div><div><span class="mute small">Valid</span><b style="color:var(--green)">4,701</b></div><div><span class="mute small">Warnings</span><b style="color:var(--amber)">87</b></div><div><span class="mute small">Errors</span><b style="color:var(--red)">24</b></div></div>
+  <label class="chk"><input type="checkbox" checked> Repair invalid geometry automatically (fixes 9 of 24 errors)</label><label class="chk"><input type="checkbox" checked> Skip rows that still have errors and keep them in the report</label>
+  <div class="scroll" style="border:1px solid var(--line);border-radius:6px"><table class="stack"><thead><tr><th>Level</th><th>Row</th><th>Issue</th><th>Action</th></tr></thead><tbody>${ISS.map(([l,r,t,ac])=>`<tr><td><span class="b ${l==='Error'?'bad':'warn'}">${l}</span></td><td class="mono">${r}</td><td>${t}</td><td>${ac}</td></tr>`).join('')}</tbody></table></div><div class="mute small">Showing 6 of 111 issues · sample data</div></div>`;
+  a.innerHTML=`<button class="btn" id="iback">Back</button><button class="btn" data-toast="Validation report downloaded as Excel">Download report</button><button class="btn p" id="inext">Next: commit</button>`;}
+ if(istep===4){b.innerHTML=`<div class="istep"><div><b style="font-size:16px">${iprog>=100?'Import committed':'Ready to commit 4,716 parcels'}</b><div class="mute small">${iprog>=100?'Job #32 finished · 4,716 parcels added to Barangay San Roque · written to the audit log':'Repaired features are included. 15 rows with errors stay in the report and are not imported.'}</div></div><div class="prog"><i id="ipb" style="width:${iprog}%"></i></div><div class="mute small" id="ipt">${iprog>=100?'100% · done':iprog?iprog+'% · writing parcels':'Nothing written yet'}</div></div>`;
+  a.innerHTML=iprog>=100?`<button class="btn" id="inew">Start another import</button><a class="btn p" href="#tax-map" style="text-decoration:none">View on Tax Map</a>`:`<button class="btn" id="iback" ${iprog?'disabled':''}>Back</button><button class="btn g" id="icommit" ${iprog?'disabled':''}>Commit import</button>`;}
+ $('#jobs').innerHTML=JOBS.map(([j,f,s,t])=>`<tr><td class="mono">${j}</td><td style="word-break:break-all">${esc(f)}</td><td><span class="b ${t}">${s}</span></td></tr>`).join('');}
+$('#ibody').addEventListener('change',e=>{if(e.target.id==='ifin'&&e.target.files[0]){ifile=e.target.files[0].name;renderImport();}});
+$('#ibody').addEventListener('click',e=>{if(e.target.id==='isample'){ifile='SanIsidro_TaxMap_2019.zip';renderImport();}});
+$('#iact').addEventListener('click',e=>{const id=e.target.id;if(id==='inext'){istep++;renderImport();}if(id==='iback'){istep--;renderImport();}if(id==='inew'){istep=1;ifile=null;iprog=0;renderImport();}
+ if(id==='icommit'){JOBS.unshift(['#32',ifile,'Running','info']);iprog=1;renderImport();const iv=setInterval(()=>{iprog=Math.min(100,iprog+9);if(iprog>=100){clearInterval(iv);JOBS[0][2]='Committed';JOBS[0][3]='ok';log('Import job #32 committed · 4,716 features');toast('Import committed · 4,716 parcels added');}renderImport();},180);}});
+
+// ---------- settings
+const SN={'LGU profile':()=>`<div class="chead"><h2>LGU profile</h2></div><div class="form"><label class="f">LGU name<input value="Municipality of San Isidro"></label><label class="f">Type<select><option>Municipality</option><option>Component city</option><option>Highly urbanized city</option></select></label><label class="f">Province<input value="Rizal"></label><label class="f">Region<input value="Region IV-A (CALABARZON)"></label><label class="f">PSGC code<input value="045812000" class="mono"></label><label class="f">Logo<input type="file" accept="image/png,image/jpeg"></label></div>`,
+ 'PIN format':()=>`<div class="chead"><div><h2>PIN format</h2><div class="mute small">Confirmed against a sample Tax Declaration from the pilot LGU</div></div></div><div style="padding:0 20px 20px;display:grid;gap:16px"><div class="pinb"><div><small>PROVINCE · 3</small><span>028</span></div><em>-</em><div><small>MUN. · 2</small><span>09</span></div><em>-</em><div><small>BARANGAY · 3</small><span>012</span></div><em>-</em><div><small>SECTION · 2</small><span>03</span></div><em>-</em><div><small>PARCEL · 3</small><span>045</span></div></div><div class="note"><span>ⓘ</span><span>Building and machinery PINs add a 4-digit suffix, for example 028-09-012-03-045-1001. Changing the format affects new PINs only.</span></div></div>`,
+ 'Classification codes':()=>`<div class="chead"><h2>Classification codes</h2><button class="btn" data-toast="New classification code added as a draft row">+ Add code</button></div><div class="scroll"><table class="stack"><thead><tr><th>Code</th><th>Classification</th><th>Assessment level (land)</th><th>Map colour</th></tr></thead><tbody>${Object.entries(CLS).map(([k,v])=>`<tr><td class="mono"><b>${k}</b></td><td>${v.n}</td><td>${v.al*100}%</td><td><span style="display:inline-block;width:28px;height:14px;border-radius:3px;background:${v.c};border:1px solid #7A6A45;vertical-align:middle"></span></td></tr>`).join('')}</tbody></table></div>`,
+ 'Tax rates':()=>`<div class="chead"><div><h2>Tax rates</h2><div class="mute small">Applied to assessed value when computing RPT</div></div></div><div class="form"><label class="f">Basic real property tax (%)<input value="1.00" inputmode="decimal"></label><label class="f">Special Education Fund (%)<input value="1.00" inputmode="decimal"></label><label class="f">Active SMV schedule<select><option>SMV Ord. No. 2024-07 (effective Jan 1, 2025)</option><option>SMV Ord. No. 2019-11 (superseded)</option></select></label><label class="f">Machinery depreciation per year (%)<input value="5.00"></label><label class="f">Minimum residual value (%)<input value="20.00"></label></div>`,
+ 'Users & roles':()=>`<div class="chead"><h2>Users &amp; roles</h2><button class="btn p" data-toast="Invitation form opened · new users start deactivated until approved">+ Add user</button></div><div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Role</th><th>Status</th><th>Last sign-in</th></tr></thead><tbody>${[['Maria Santos','Tax Mapper','Active','Today'],['Antonio Cruz','Assessor','Active','Today'],['Jose Reyes','Encoder','Active','Yesterday'],['Liza Garcia','Appraiser','Active','Dec 10'],['Ramon Mendoza','Treasurer','Active','Dec 7'],['Field Team 1','Field Staff','Deactivated','Nov 22']].map(([n,r,s,l])=>`<tr><td><b>${n}</b></td><td>${r}</td><td><span class="b ${s==='Active'?'ok':''}">${s}</span></td><td>${l}</td></tr>`).join('')}</tbody></table></div>`,
+ 'Barangays':()=>`<div class="chead"><div><h2>Barangays</h2><div class="mute small">Imported from the PSA PSGC list · boundaries from Shapefile</div></div><button class="btn" data-toast="Upload a Shapefile or GeoJSON of barangay boundaries">Upload boundaries</button></div><div class="scroll"><table class="stack"><thead><tr><th>PSGC</th><th>Barangay</th><th>Code</th><th>Boundary</th></tr></thead><tbody>${BR.map(([b,ps])=>`<tr><td class="mono">${ps}</td><td><b>${b}</b></td><td class="mono">${ps.slice(-3)}</td><td><span class="b ok">Mapped</span></td></tr>`).join('')}</tbody></table></div>`};
+let stab='LGU profile';
+function renderSettings(){$('#snav').innerHTML=Object.keys(SN).map(k=>`<button class="${k===stab?'on':''}">${k}</button>`).join('');$('#sbody').innerHTML=SN[stab]()+`<div class="iact"><button class="btn" data-toast="Changes discarded">Discard</button><button class="btn p" id="ssave">Save changes</button></div>`;}
+$('#snav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){stab=b.textContent;renderSettings();}});
+$('#sbody').addEventListener('click',e=>{if(e.target.id==='ssave'){log('Updated LGU settings · '+stab);toast(stab+' saved · applies to Municipality of San Isidro only');}});
+renderSettings();
+route();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,126 @@
+# eTaxMap / LUMIS — local development stack
+#   docker compose up -d        → http://localhost:5173 (app), http://localhost:8088 (API)
+# Host ports can be changed with FORWARD_*_PORT variables in a root .env file.
+# Production uses infra/compose.prod.yaml with images built in CI.
+
+name: etaxmap
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: infra/php/Dockerfile
+    target: dev
+  image: etaxmap-app:dev
+  env_file: backend/.env
+  volumes:
+    - ./backend:/var/www/html
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    storage: { condition: service_healthy }
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: etaxmap
+      POSTGRES_USER: etaxmap
+      POSTGRES_PASSWORD: etaxmap
+    ports: ["${FORWARD_DB_PORT:-5433}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U etaxmap -d etaxmap"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # S3-compatible object storage (photos, documents, exports, backups).
+  # SeaweedFS replaces MinIO, whose Docker images are no longer published.
+  storage:
+    image: chrislusf/seaweedfs:latest
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    ports: ["${FORWARD_STORAGE_PORT:-8333}:8333"]
+    volumes:
+      - storagedata:/data
+      - ./infra/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9333/cluster/status >/dev/null"]
+      interval: 5s
+      retries: 30
+    restart: unless-stopped
+
+  storage-init:
+    image: chrislusf/seaweedfs:latest
+    depends_on:
+      storage: { condition: service_healthy }
+    entrypoint: >
+      sh -c "sleep 3;
+             echo 's3.bucket.create -name etaxmap' | weed shell -master=storage:9333;
+             echo 's3.bucket.create -name etaxmap-backups' | weed shell -master=storage:9333;
+             exit 0"
+    restart: "no"
+
+  app:
+    <<: *app
+    # php-fpm workers run as www-data: make the bind-mounted writable folders writable for them.
+    command: sh -c "[ -d vendor ] || composer install --no-interaction; chmod -R a+rwX storage bootstrap/cache; php-fpm"
+
+  queue:
+    <<: *app
+    command: php artisan horizon
+    depends_on:
+      app: { condition: service_started }
+
+  scheduler:
+    <<: *app
+    command: php artisan schedule:work
+    depends_on:
+      app: { condition: service_started }
+
+  web:
+    image: nginx:1.27-alpine
+    ports: ["${FORWARD_WEB_PORT:-8088}:80"]
+    volumes:
+      - ./infra/nginx/dev.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./backend/public:/var/www/html/public:ro
+    depends_on: [app]
+    restart: unless-stopped
+
+  vite:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+    environment:
+      API_PROXY_TARGET: http://web
+      CHOKIDAR_USEPOLLING: "true"
+    ports: ["${FORWARD_VITE_PORT:-5173}:5173"]
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    depends_on: [web]
+    restart: unless-stopped
+
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["${FORWARD_MAIL_PORT:-8025}:8025"]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  storagedata:
+  frontend_node_modules:

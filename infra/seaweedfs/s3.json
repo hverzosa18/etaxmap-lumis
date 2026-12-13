@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "etaxmap",
+      "credentials": [{ "accessKey": "etaxmap", "secretKey": "etaxmap-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

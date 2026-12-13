@@ -1,0 +1,124 @@
+/* eTaxMap / LUMIS design tokens and base components, ported from the clickable prototype.
+   Navy, white and gold government palette; light and dark themes via light-dark(). */
+@import 'tailwindcss';
+@import 'leaflet/dist/leaflet.css';
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f3f5f8, #0e141d);
+  --card: light-dark(#ffffff, #161f2b);
+  --line: light-dark(#d9dee6, #2a3546);
+  --soft: light-dark(#eef1f5, #1e2836);
+  --ink: light-dark(#1b2430, #e6ebf2);
+  --mute: light-dark(#5b6675, #9aa8ba);
+  --navy: #0b2e59;
+  --navyD: #071f3d;
+  --navy2: #14407a;
+  --gold: #c9a227;
+  --head: light-dark(#0b2e59, #bfd3ee);
+  --blue: light-dark(#1f5fad, #7aaeea);
+  --blueBg: light-dark(#e7f0fb, #1b2a40);
+  --green: light-dark(#1e7b4a, #6fcf9a);
+  --greenBg: light-dark(#e3f2ea, #16301f);
+  --amber: light-dark(#8a5300, #f0c36a);
+  --amberBg: light-dark(#fff1d6, #33270f);
+  --red: light-dark(#b42318, #f08a80);
+  --redBg: light-dark(#fdecea, #3a1a17);
+  --mapbg: light-dark(#ece8df, #232a33);
+  --mono: 'Roboto Mono', ui-monospace, monospace;
+}
+
+@theme {
+  --font-sans: 'Public Sans', system-ui, sans-serif;
+  --font-mono: 'Roboto Mono', ui-monospace, monospace;
+  --color-navy: #0b2e59;
+  --color-gold: #c9a227;
+}
+
+@layer base {
+  * { box-sizing: border-box; min-width: 0; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.5 'Public Sans', system-ui, sans-serif;
+    overflow-x: clip;
+  }
+  h1 { font-size: 26px; line-height: 1.15; margin: 0; color: var(--head); font-weight: 700; }
+  h2 { font-size: 16px; margin: 0; font-weight: 700; }
+  h3 { font-size: 14px; margin: 0; font-weight: 700; }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ---------- shared components ---------- */
+.mono { font-family: var(--mono); }
+.mute { color: var(--mute); }
+.small { font-size: 13px; }
+.scroll { overflow-x: auto; }
+.sec { font-size: 11px; font-weight: 700; color: var(--mute); letter-spacing: 0.08em; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 0 16px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--card); color: var(--head); font-weight: 600; font-size: 14px;
+  cursor: pointer; white-space: nowrap; text-decoration: none;
+}
+.btn.p { background: var(--navy); border-color: var(--navy); color: #fff; }
+.btn.g { background: var(--gold); border-color: var(--gold); color: var(--navyD); }
+.btn.d { color: var(--red); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.chead { display: flex; align-items: center; gap: 10px; padding: 16px 18px; flex-wrap: wrap; }
+.chead > div:first-child { margin-right: auto; }
+
+.page { max-width: 1440px; margin: 0 auto; padding: 24px 28px 40px; display: grid; gap: 20px; }
+.ptitle { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.ptitle > div:first-child { margin-right: auto; }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { font-size: 12px; text-align: left; color: var(--mute); font-weight: 600; background: var(--soft); padding: 9px 14px; white-space: nowrap; }
+td { padding: 11px 14px; border-top: 1px solid var(--line); }
+tbody tr.click { cursor: pointer; }
+tbody tr.click:hover { background: var(--blueBg); }
+
+label.f { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+label.f input, label.f select {
+  height: 42px; border: 1px solid var(--line); border-radius: 6px; padding: 0 12px;
+  background: var(--card); font-size: 16px; font-weight: 400;
+}
+.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; padding: 0 20px 20px; }
+.note { display: flex; gap: 10px; background: var(--blueBg); color: var(--head); padding: 12px; border-radius: 6px; font-size: 12px; line-height: 1.5; }
+.empty { display: grid; place-items: center; text-align: center; gap: 8px; padding: 60px 24px; color: var(--mute); }
+.item { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; margin-top: 10px; font-size: 13px; display: grid; gap: 2px; }
+.iact { display: flex; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--line); justify-content: flex-end; flex-wrap: wrap; }
+
+.tg { display: flex; align-items: center; gap: 10px; font-size: 13px; cursor: pointer; }
+.tg span { flex: 1; }
+.tg small { display: block; color: var(--mute); font-size: 11px; }
+.tg input {
+  appearance: none; width: 36px; height: 20px; border-radius: 10px; background: #c5cdd8;
+  position: relative; cursor: pointer; flex: none; margin: 0;
+}
+.tg input::after {
+  content: ''; position: absolute; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; top: 2px; left: 2px; transition: 0.15s;
+}
+.tg input:checked { background: var(--green); }
+.tg input:checked::after { left: 18px; }
+
+.seal {
+  width: 44px; height: 44px; border-radius: 50%; background: var(--navy); border: 3px solid var(--gold);
+  box-shadow: inset 0 0 0 1px #fff; display: grid; place-items: center; color: #fff;
+  font-weight: 700; font-size: 14px; flex: none;
+}
+
+@media (max-width: 600px) {
+  table { font-size: 13px; }
+}
