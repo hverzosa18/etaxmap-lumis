@@ -2,13 +2,14 @@
 import { computed, ref, watch } from 'vue'
 import SettingsActions from './SettingsActions.vue'
 import { useLgu } from '@/composables/useLgu'
+import { plainCopy } from '@/lib/copy'
 import { errorMessages, type LguConfig } from '@/lib/api'
 import { useToastStore } from '@/stores/toast'
 
 const toast = useToastStore()
 const { lgu, saveConfig } = useLgu()
 const draft = ref<LguConfig['classifications']>([])
-const reset = () => lgu.value && (draft.value = structuredClone(lgu.value.config.classifications))
+const reset = () => lgu.value && (draft.value = plainCopy(lgu.value.config.classifications))
 watch(lgu, reset, { immediate: true })
 const dirty = computed(() => !!lgu.value && JSON.stringify(draft.value) !== JSON.stringify(lgu.value.config.classifications))
 const errors = ref<string[]>([])

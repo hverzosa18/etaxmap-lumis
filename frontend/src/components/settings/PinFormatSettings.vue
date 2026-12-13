@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import SettingsActions from './SettingsActions.vue'
 import { useLgu } from '@/composables/useLgu'
+import { plainCopy } from '@/lib/copy'
 import { errorMessages, type LguConfig, type PinSegmentKey } from '@/lib/api'
 import { useToastStore } from '@/stores/toast'
 
@@ -18,7 +19,7 @@ const LETTER: Record<PinSegmentKey, string> = { province: 'P', municipality: 'M'
 const toast = useToastStore()
 const { lgu, saveConfig } = useLgu()
 const draft = ref<LguConfig['pin_format']>({ separator: '-', segments: [] })
-const reset = () => lgu.value && (draft.value = structuredClone(lgu.value.config.pin_format))
+const reset = () => lgu.value && (draft.value = plainCopy(lgu.value.config.pin_format))
 watch(lgu, reset, { immediate: true })
 const dirty = computed(() => !!lgu.value && JSON.stringify(draft.value) !== JSON.stringify(lgu.value.config.pin_format))
 const errors = ref<string[]>([])
