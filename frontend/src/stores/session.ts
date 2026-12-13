@@ -11,6 +11,8 @@ export interface SessionUser {
   role: string | null
   /** Role as shown to people, e.g. System Admin. */
   roleLabel: string | null
+  /** Permission names held in the user's LGU (all of them for a super admin). */
+  permissions: string[]
 }
 
 const emptyLgu = (): LguProfile => ({
@@ -21,6 +23,7 @@ const emptyLgu = (): LguProfile => ({
   psgc: null,
   office: null,
   smv: null,
+  logoUrl: null,
   fiscalYear: new Date().getFullYear(),
 })
 
@@ -35,7 +38,14 @@ export const useSessionStore = defineStore('session', () => {
 
   function apply(u: ApiUser | null) {
     user.value = u
-      ? { name: u.name, username: u.username, isSuperAdmin: u.is_super_admin, role: u.role, roleLabel: u.role_label }
+      ? {
+          name: u.name,
+          username: u.username,
+          isSuperAdmin: u.is_super_admin,
+          role: u.role,
+          roleLabel: u.role_label,
+          permissions: u.permissions,
+        }
       : null
     lgu.value = emptyLgu()
     if (u?.lgu)
@@ -47,6 +57,7 @@ export const useSessionStore = defineStore('session', () => {
         region: u.lgu.region,
         psgc: u.lgu.psgc_code,
         office: u.lgu.office_name,
+        logoUrl: u.lgu.logo_url,
       }
   }
 
@@ -79,6 +90,8 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   const isSignedIn = computed(() => user.value !== null)
+  /** Whether the user may do something; the server checks again on every request. */
+  const can = (permission: string) => user.value?.permissions.includes(permission) ?? false
   const lguName = computed(
     () => lgu.value.name ?? (user.value?.isSuperAdmin ? 'All LGUs · platform administration' : 'LGU not yet configured'),
   )
@@ -100,5 +113,5 @@ export const useSessionStore = defineStore('session', () => {
       .toUpperCase(),
   )
 
-  return { user, lgu, loaded, lguName, lguInitials, isSignedIn, initials, load, signIn, signOut, clear }
+  return { user, lgu, loaded, lguName, lguInitials, isSignedIn, initials, load, signIn, signOut, clear, can }
 })

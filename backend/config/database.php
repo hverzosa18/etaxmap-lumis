@@ -97,6 +97,9 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Non-owner role that web requests switch to (SET ROLE) so row-level security
+            // applies. Created by the 2026_12_14_000000 migration. See ADR 0001.
+            'app_role' => env('DB_APP_ROLE', 'etaxmap_app'),
         ],
 
         'sqlsrv' => [

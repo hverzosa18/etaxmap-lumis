@@ -30,6 +30,7 @@ RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-in
 COPY backend/ ./
 RUN composer dump-autoload --optimize --no-dev \
     && php artisan package:discover --ansi \
+    && php artisan filament:assets \
     && chown -R www-data:www-data storage bootstrap/cache
 USER www-data
 CMD ["php-fpm"]

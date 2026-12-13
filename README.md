@@ -47,6 +47,7 @@ Then open:
 | http://localhost:8088/api/health | API health: database, Redis, object storage |
 | http://localhost:8088/docs/api | OpenAPI docs (Scramble) |
 | http://localhost:8088/horizon | Queue dashboard (Horizon) |
+| http://localhost:8088/admin | Platform admin panel (Filament): super admins create and edit LGUs |
 | http://localhost:8025 | Outgoing mail (Mailpit) |
 | localhost:5433 | PostgreSQL (`etaxmap` / `etaxmap`) |
 
@@ -95,7 +96,9 @@ Week 0 (setup) of the plan: the stack runs end to end, CI is defined, and the Vu
 
 | Module | State |
 |---|---|
-| Login | Sanctum cookie sign-in with username and password, 5-attempt lockout, sign-out, session check on every page |
+| Login and access | Sanctum cookie sign-in, 5-attempt lockout. Roles and permission matrix, with pages and nav per permission. Field-app tokens. |
+| Tenancy | Each request is scoped to the user's LGU in Laravel and by Postgres row-level security, with automated isolation tests and a per-LGU audit log |
+| Platform admin | Filament panel at `/admin` for super admins to manage LGUs |
 | Dashboard | Layout and empty states; counts come from the API (Days 13, 73) |
 | Tax Map | Leaflet map, layers, colour-by, legend, parcel details panel. No parcels until import (Week 8); drawing tools in Phase 2 |
 | Parcels | Registry table with search and filters; empty until import |

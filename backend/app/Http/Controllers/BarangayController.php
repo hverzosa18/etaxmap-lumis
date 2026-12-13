@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Barangay;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Barangays of the signed-in user's LGU. A super admin has no LGU of their own and gets an
@@ -14,6 +16,8 @@ class BarangayController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
+        Gate::authorize('viewAny', Barangay::class);
+
         /** @var User $user */
         $user = $request->user();
 

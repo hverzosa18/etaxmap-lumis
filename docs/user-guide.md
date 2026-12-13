@@ -57,7 +57,22 @@ Each user has one role in their LGU. The role decides what you can see and chang
 | **Viewer** | Read-only access |
 | **Field Staff** | Uses the mobile field app to collect data on site |
 
-Your role is shown under your name in the top-right corner. **Coming:** screens and buttons that adjust to your role. Today every signed-in user sees the same screens.
+Your role is shown under your name in the top-right corner. The module bar only shows the modules your role can use:
+
+| Module | Roles that see it |
+|---|---|
+| Dashboard | Everyone |
+| Tax Map, Parcels | Everyone |
+| Import Data | System Admin, Tax Mapper |
+| PIN Assignment | Assessor, Tax Mapper |
+| Reports | Everyone except Field Staff |
+| LGU Settings | System Admin |
+
+If you open a link to a module your role can't use, the system tells you and stays where you are.
+
+### Platform administration (Super Admin)
+
+Super admins manage LGUs at the **/admin** address, not in the main app. They sign in there with their username. On the **LGUs** page they can add an LGU (name, type, region, province, PSGC code, PIN format) or edit one. LGU staff, including System Admins, can't open this panel.
 
 ---
 

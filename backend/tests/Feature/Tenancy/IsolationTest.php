@@ -1,0 +1,163 @@
+<?php
+
+use App\Enums\Role;
+use App\Http\Middleware\ResolveLgu;
+use App\Models\Barangay;
+use App\Models\Lgu;
+use App\Models\User;
+use App\Support\Tenancy\CurrentLgu;
+use App\Support\Tenancy\RowLevelSecurity;
+use Database\Seeders\RolesSeeder;
+use Database\Seeders\SanJuanCitySeeder;
+use Illuminate\Database\QueryException;
+use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route as Router;
+use OwenIt\Auditing\Models\Audit;
+
+/*
+ * Plan Day 9: a user in LGU A can never read or write LGU B's data, at the API, Eloquent and
+ * database levels. New routes and LGU-owned tables are picked up automatically.
+ */
+
+/** API routes that work without signing in. Everything else must be LGU-scoped. */
+const PUBLIC_API_ROUTES = ['api/health', 'api/auth/login', 'api/auth/tokens'];
+
+/** Tables with an lgu_id column that row-level security does not need to cover, and why. */
+const RLS_EXEMPT_TABLES = [
+    'roles' => 'global role definitions (lgu_id is always null)',
+    'model_has_roles' => 'role assignments, always queried for one LGU by spatie',
+    'model_has_permissions' => 'direct permission assignments, always queried for one LGU by spatie',
+];
+
+beforeEach(function () {
+    $this->seed([RolesSeeder::class, SanJuanCitySeeder::class]);
+    $this->a = Lgu::where('psgc_code', SanJuanCitySeeder::PSGC_CODE)->sole();
+    $this->b = Lgu::create(['name' => 'Municipality of Testville', 'type' => 'Municipality', 'region' => 'Region IV-A', 'psgc_code' => '0405899000']);
+    $this->b->barangays()->create(['name' => 'Testville Poblacion']);
+
+    $this->userB = User::factory()->create(['lgu_id' => $this->b->id]);
+    $this->userB->setLguRole(Role::SystemAdmin);
+});
+
+afterEach(fn () => RowLevelSecurity::reset());
+
+it('protects every non-public API route with sign-in and the LGU middleware', function () {
+    $routes = collect(Router::getRoutes()->getRoutes())
+        ->filter(fn (Route $r) => str_starts_with($r->uri(), 'api/'))
+        ->reject(fn (Route $r) => in_array($r->uri(), PUBLIC_API_ROUTES, true));
+
+    expect($routes)->not->toBeEmpty();
+    foreach ($routes as $route) {
+        $middleware = $route->gatherMiddleware();
+        expect(in_array('auth:sanctum', $middleware, true))->toBeTrue("{$route->uri()} is missing auth:sanctum")
+            ->and(in_array(ResolveLgu::class, $middleware, true))->toBeTrue("{$route->uri()} is missing ResolveLgu");
+    }
+});
+
+it('never returns another LGU\'s data from any API list route', function () {
+    $routes = collect(Router::getRoutes()->getRoutes())
+        ->filter(fn (Route $r) => str_starts_with($r->uri(), 'api/') && in_array('GET', $r->methods(), true))
+        ->reject(fn (Route $r) => in_array($r->uri(), PUBLIC_API_ROUTES, true) || str_contains($r->uri(), '{'));
+
+    $secrets = $this->a->barangays()->withoutGlobalScopes()->pluck('name')->push($this->a->name, $this->a->psgc_code);
+
+    foreach ($routes as $route) {
+        $body = $this->actingAs($this->userB)->getJson('/'.$route->uri())->getContent();
+        foreach ($secrets as $secret) {
+            expect($body)->not->toContain($secret, "GET /{$route->uri()} leaked \"{$secret}\"");
+        }
+    }
+});
+
+it('enables row-level security on every LGU-owned table', function () {
+    $tables = collect(DB::select(<<<'SQL'
+        SELECT c.relname AS table, c.relrowsecurity AS rls
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
+        WHERE c.relkind = 'r'
+          AND (c.relname = 'lgus' OR EXISTS (
+              SELECT 1 FROM information_schema.columns col
+              WHERE col.table_schema = 'public' AND col.table_name = c.relname AND col.column_name = 'lgu_id'))
+        SQL));
+
+    expect($tables->pluck('table'))->toContain('barangays', 'users', 'audits', 'lgus');
+    foreach ($tables as $t) {
+        if (array_key_exists($t->table, RLS_EXEMPT_TABLES)) {
+            continue;
+        }
+        expect($t->rls)->toBeTrue("{$t->table} has lgu_id but no row-level security");
+    }
+});
+
+it('hides other LGUs\' rows in the database even without a where clause', function () {
+    RowLevelSecurity::actAs($this->b->id, bypass: false);
+
+    expect(DB::table('barangays')->pluck('name')->all())->toBe(['Testville Poblacion'])
+        ->and(DB::table('lgus')->pluck('id')->all())->toBe([$this->b->id])
+        ->and(DB::table('users')->pluck('lgu_id')->unique()->all())->toBe([$this->b->id]);
+});
+
+it('refuses to write a row into another LGU', function () {
+    RowLevelSecurity::actAs($this->b->id, bypass: false);
+
+    // A savepoint, so the expected error does not abort the test's transaction.
+    expect(fn () => DB::transaction(fn () => DB::table('barangays')->insert(
+        ['lgu_id' => $this->a->id, 'name' => 'Sneaky', 'created_at' => now(), 'updated_at' => now()],
+    )))->toThrow(QueryException::class, 'row-level security');
+});
+
+it('cannot change another LGU\'s rows', function () {
+    RowLevelSecurity::actAs($this->b->id, bypass: false);
+
+    expect(DB::table('barangays')->where('lgu_id', $this->a->id)->update(['name' => 'Renamed']))->toBe(0);
+    RowLevelSecurity::reset();
+    expect(Barangay::withoutGlobalScopes()->where('name', 'Renamed')->exists())->toBeFalse();
+});
+
+it('lets the super admin see every LGU', function () {
+    RowLevelSecurity::actAs(null, bypass: true);
+
+    expect(DB::table('lgus')->count())->toBe(2)
+        ->and(DB::table('barangays')->count())->toBe(22);
+});
+
+it('scopes Eloquent queries and new rows to the current LGU', function () {
+    app(CurrentLgu::class)->set($this->b);
+
+    expect(Barangay::pluck('name')->all())->toBe(['Testville Poblacion']);
+    expect(Barangay::create(['name' => 'New One'])->lgu_id)->toBe($this->b->id);
+
+    app(CurrentLgu::class)->clear();
+});
+
+it('records changes in the audit log, tagged with the LGU', function () {
+    config(['audit.console' => true]);
+    $this->actingAs($this->userB);
+    app(CurrentLgu::class)->set($this->b);
+
+    $barangay = Barangay::where('name', 'Testville Poblacion')->sole();
+    $barangay->update(['name' => 'Testville Centro']);
+
+    $audit = Audit::where('auditable_type', Barangay::class)->where('event', 'updated')->sole();
+    expect($audit->lgu_id)->toBe($this->b->id)
+        ->and($audit->user_id)->toBe($this->userB->id)
+        ->and($audit->old_values)->toBe(['name' => 'Testville Poblacion'])
+        ->and($audit->new_values)->toBe(['name' => 'Testville Centro']);
+
+    app(CurrentLgu::class)->clear();
+});
+
+it('keeps each LGU\'s audit trail private and append-only', function () {
+    config(['audit.console' => true]);
+    app(CurrentLgu::class)->set($this->a);
+    $this->a->barangays()->first()->update(['name' => 'Changed in A']);
+    app(CurrentLgu::class)->clear();
+
+    RowLevelSecurity::actAs($this->b->id, bypass: false);
+    expect(DB::table('audits')->where('lgu_id', $this->a->id)->count())->toBe(0);
+
+    RowLevelSecurity::actAs($this->a->id, bypass: false);
+    expect(DB::table('audits')->count())->toBeGreaterThan(0);
+    expect(fn () => DB::transaction(fn () => DB::table('audits')->delete()))->toThrow(QueryException::class, 'permission denied');
+});

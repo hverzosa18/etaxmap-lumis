@@ -2,14 +2,17 @@
 
 namespace Database\Seeders;
 
+use App\Enums\Permission;
 use App\Enums\Role;
 use Illuminate\Database\Seeder;
+use Spatie\Permission\Models\Permission as PermissionModel;
 use Spatie\Permission\Models\Role as RoleModel;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
- * Creates the LGU roles (ADR 0003) once, shared by every LGU: a role is global and a user
- * holds it within their own LGU. Permissions per role are added with the Policies.
+ * Writes the role × action matrix (App\Enums\Permission::matrix) to the database. Roles and
+ * permissions are global and shared by every LGU; a user holds a role within their own LGU.
+ * Safe to run again: it brings every role's permissions in line with the matrix.
  */
 class RolesSeeder extends Seeder
 {
@@ -18,8 +21,13 @@ class RolesSeeder extends Seeder
         $previous = getPermissionsTeamId();
         setPermissionsTeamId(null);
 
+        foreach (Permission::cases() as $permission) {
+            PermissionModel::findOrCreate($permission->value, 'web');
+        }
+
         foreach (Role::cases() as $role) {
-            RoleModel::findOrCreate($role->value, 'web');
+            RoleModel::findOrCreate($role->value, 'web')
+                ->syncPermissions(array_map(fn (Permission $p) => $p->value, Permission::forRole($role)));
         }
 
         setPermissionsTeamId($previous);

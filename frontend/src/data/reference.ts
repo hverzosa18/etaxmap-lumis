@@ -56,6 +56,8 @@ export interface LguProfile {
   office: string | null
   smv: string | null
   fiscalYear: number
+  /** Temporary link to the uploaded logo. */
+  logoUrl: string | null
 }
 
 /**

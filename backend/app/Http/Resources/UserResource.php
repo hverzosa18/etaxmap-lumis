@@ -22,6 +22,7 @@ class UserResource extends JsonResource
             'is_super_admin' => $this->is_super_admin,
             'role' => $role?->value,
             'role_label' => $this->is_super_admin ? 'Super Admin' : $role?->label(),
+            'permissions' => $this->lguPermissions(),
             'lgu' => $this->lgu ? [
                 'id' => $this->lgu->id,
                 'name' => $this->lgu->name,
@@ -30,6 +31,7 @@ class UserResource extends JsonResource
                 'region' => $this->lgu->region,
                 'psgc_code' => $this->lgu->psgc_code,
                 'office_name' => $this->lgu->office_name,
+                'logo_url' => $this->lgu->logoUrl(),
             ] : null,
         ];
     }

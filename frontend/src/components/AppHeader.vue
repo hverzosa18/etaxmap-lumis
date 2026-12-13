@@ -13,7 +13,9 @@ const parcels = useParcelStore()
 const toast = useToastStore()
 const health = useHealth()
 
-const navRoutes = computed(() => router.getRoutes().filter((r) => r.meta.nav))
+const navRoutes = computed(() =>
+  router.getRoutes().filter((r) => r.meta.nav && (!r.meta.permission || session.can(r.meta.permission))),
+)
 const query = ref('')
 const menuOpen = ref(false)
 const menuEl = ref<HTMLElement | null>(null)
@@ -61,7 +63,8 @@ onBeforeUnmount(() => document.removeEventListener('click', closeMenu))
       <span>Official government system · Authorized personnel only</span>
     </div>
     <div class="brand">
-      <div class="seal">{{ session.lguInitials }}</div>
+      <img v-if="session.lgu.logoUrl" class="seal logo" :src="session.lgu.logoUrl" :alt="`${session.lguName} seal`" />
+      <div v-else class="seal">{{ session.lguInitials }}</div>
       <div class="t">
         <b>eTaxMap</b><i>LUMIS</i>
         <div>{{ session.lguName }}<template v-if="session.lgu.office"> · {{ session.lgu.office }}</template></div>
@@ -83,7 +86,7 @@ onBeforeUnmount(() => document.removeEventListener('click', closeMenu))
         </button>
         <div v-if="menuOpen" class="menu">
           <div class="mute small">Signed in to {{ session.lguName }}</div>
-          <RouterLink to="/lgu-settings" @click="menuOpen = false">LGU settings</RouterLink>
+          <RouterLink v-if="session.can('lgu.settings.manage')" to="/lgu-settings" @click="menuOpen = false">LGU settings</RouterLink>
           <a href="#" @click.prevent="signOut">Sign out</a>
         </div>
       </div>
@@ -194,6 +197,7 @@ onBeforeUnmount(() => document.removeEventListener('click', closeMenu))
 .menu a,
 .menu div { display: block; padding: 9px 12px; border-radius: 6px; color: var(--ink); text-decoration: none; font-size: 14px; }
 .menu a:hover { background: var(--soft); }
+img.logo { object-fit: cover; background: #fff; }
 nav.mods { background: var(--navy); display: flex; align-items: stretch; padding: 0 12px; }
 nav.mods a {
   flex: none;

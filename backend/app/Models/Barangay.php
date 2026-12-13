@@ -2,16 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Audited;
+use App\Models\Concerns\BelongsToLgu;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use OwenIt\Auditing\Contracts\Auditable;
 
-class Barangay extends Model
+class Barangay extends Model implements Auditable
 {
-    protected $fillable = ['lgu_id', 'name', 'psgc_code', 'correspondence_code'];
+    use Audited, BelongsToLgu;
 
-    /** @return BelongsTo<Lgu, $this> */
-    public function lgu(): BelongsTo
-    {
-        return $this->belongsTo(Lgu::class);
-    }
+    protected $fillable = ['lgu_id', 'name', 'psgc_code', 'correspondence_code'];
 }

@@ -40,6 +40,7 @@ export interface ApiLgu {
   region: string
   psgc_code: string
   office_name: string | null
+  logo_url: string | null
 }
 
 export interface ApiUser {
@@ -50,6 +51,7 @@ export interface ApiUser {
   is_super_admin: boolean
   role: string | null
   role_label: string | null
+  permissions: string[]
   lgu: ApiLgu | null
 }
 
