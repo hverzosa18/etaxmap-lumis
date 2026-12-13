@@ -34,6 +34,8 @@ final class LguConfig
             'tax_rates' => ['basic_percent' => null, 'sef_percent' => null],
             'machinery' => ['depreciation_percent_per_year' => null, 'minimum_residual_percent' => null],
             'active_smv' => null,
+            // Warn when mapped and titled areas differ by more than this (plan Day 19).
+            'mapping' => ['area_tolerance_percent' => 10],
         ];
     }
 
@@ -53,5 +55,78 @@ final class LguConfig
         }
 
         return $config;
+    }
+
+    /**
+     * Regular expression a PIN must match, e.g. /^\d{3}-\d{2}-\d{3}-\d{2}-\d{3}$/.
+     *
+     * @param  array<string, mixed>  $config  resolved config
+     */
+    public static function pinPattern(array $config): string
+    {
+        $parts = array_map(fn (array $s) => '\d{'.(int) $s['length'].'}', $config['pin_format']['segments']);
+
+        return '/^'.implode(preg_quote($config['pin_format']['separator'], '/'), $parts).'$/';
+    }
+
+    /**
+     * Example PIN in the LGU's format, e.g. 137-14-001-01-001, for messages.
+     *
+     * @param  array<string, mixed>  $config  resolved config
+     */
+    public static function pinExample(array $config): string
+    {
+        $parts = array_map(fn (array $s) => str_pad('1', (int) $s['length'], '0', STR_PAD_LEFT), $config['pin_format']['segments']);
+
+        return implode($config['pin_format']['separator'], $parts);
+    }
+
+    /**
+     * A PIN typed with or without separators, in the LGU's format; null if the digits don't fit.
+     *
+     * @param  array<string, mixed>  $config  resolved config
+     */
+    public static function formatPin(string $input, array $config): ?string
+    {
+        $digits = preg_replace('/\D/', '', $input) ?? '';
+        $lengths = array_map(fn (array $s) => (int) $s['length'], $config['pin_format']['segments']);
+        if ($digits === '' || strlen($digits) !== array_sum($lengths)) {
+            return null;
+        }
+        $parts = [];
+        foreach ($lengths as $length) {
+            $parts[] = substr($digits, 0, $length);
+            $digits = substr($digits, $length);
+        }
+
+        return implode($config['pin_format']['separator'], $parts);
+    }
+
+    /**
+     * The section number inside a formatted PIN, or null.
+     *
+     * @param  array<string, mixed>  $config  resolved config
+     */
+    public static function sectionFromPin(string $pin, array $config): ?int
+    {
+        $digits = preg_replace('/\D/', '', $pin) ?? '';
+        $offset = 0;
+        foreach ($config['pin_format']['segments'] as $segment) {
+            if ($segment['key'] === 'section') {
+                return (int) substr($digits, $offset, (int) $segment['length']);
+            }
+            $offset += (int) $segment['length'];
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $config  resolved config
+     * @return list<string>
+     */
+    public static function classificationCodes(array $config): array
+    {
+        return array_column($config['classifications'], 'code');
     }
 }

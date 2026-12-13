@@ -49,7 +49,7 @@ Tests use a separate database (`etaxmap_test`), so running them never wipes your
 
 ## Where things stand
 
-Weeks 0–2 of the plan (Days 1–15): the stack runs end to end, with sign-in, roles, tenant isolation, LGU settings, barangays and user management. The Vue screens follow the prototype. There is no sample data: screens start empty until the matching API endpoints are built. See the [user guide](docs/user-guide.md) for what each screen does.
+Weeks 0–3 of the plan (Days 1–20): the stack runs end to end, with sign-in, roles, tenant isolation, LGU settings, barangays, user management, and the owner and parcel data model with its API. The Vue screens follow the prototype; the map and parcel screens are connected to the parcel API in Week 4. See the [user guide](docs/user-guide.md) for what each screen does.
 
 | Module | State |
 |---|---|
@@ -58,7 +58,8 @@ Weeks 0–2 of the plan (Days 1–15): the stack runs end to end, with sign-in, 
 | Platform admin | Filament panel at `/admin` for super admins to manage LGUs |
 | Dashboard | Layout and empty states; parcel counts come with parcels (Day 73) |
 | Tax Map | Leaflet map with the barangay boundary layer, colour-by with the LGU's own classes, parcel details panel. No parcels until import (Week 8); drawing tools in Phase 2 |
-| Parcels | Registry table with search and filters; empty until import |
+| Owners and parcels (API) | Owners with fuzzy name search and duplicate warnings. Parcels with PIN (checked against the LGU's format, unique per LGU), barangay, lot/block/survey/title numbers, owner, class, shape and statuses. The database repairs invalid shapes and computes areas; mapped vs titled area is checked against the LGU's tolerance; edits use a version number so nobody overwrites someone else's changes. Filters, cursor paging, PIN lookup, and a map endpoint that returns GeoJSON built in SQL. Try them in the API docs at `/docs/api`. |
+| Parcels screen | Registry table with search and filters; connected to the API in Week 4 |
 | Import, PIN Assignment | Placeholders listing the planned steps (Phase 2) |
 | Reports | Parcel inventory table (empty); other reports Phases 7–8 |
 | LGU Settings | Profile and logo, PIN format, classification codes, tax rates (config checked against `backend/resources/schemas/lgu-config.schema.json`), users and roles, barangays with boundary upload (Shapefile or GeoJSON, read by GDAL on the queue) |

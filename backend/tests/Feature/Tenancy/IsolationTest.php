@@ -5,6 +5,8 @@ use App\Http\Middleware\ResolveLgu;
 use App\Models\Barangay;
 use App\Models\BoundaryImport;
 use App\Models\Lgu;
+use App\Models\Owner;
+use App\Models\Parcel;
 use App\Models\User;
 use App\Support\Tenancy\CurrentLgu;
 use App\Support\Tenancy\RowLevelSecurity;
@@ -23,6 +25,14 @@ use OwenIt\Auditing\Models\Audit;
 
 /** API routes that work without signing in. Everything else must be LGU-scoped. */
 const PUBLIC_API_ROUTES = ['api/health', 'api/auth/login', 'api/auth/tokens'];
+
+/** Query strings that list routes need, chosen to match LGU A's data if it leaked. */
+const LIST_ROUTE_QUERIES = [
+    'api/parcels/map' => '?bbox=114,4,127.5,22',
+    'api/owners/similar' => '?name=Secret+Owner+of+A',
+    'api/owners' => '?q=Secret',
+    'api/parcels' => '?filter[q]=137',
+];
 
 /** Tables with an lgu_id column that row-level security does not need to cover, and why. */
 const RLS_EXEMPT_TABLES = [
@@ -61,22 +71,44 @@ it('never returns another LGU\'s data from any API list route', function () {
         ->filter(fn (Route $r) => str_starts_with($r->uri(), 'api/') && in_array('GET', $r->methods(), true))
         ->reject(fn (Route $r) => in_array($r->uri(), PUBLIC_API_ROUTES, true) || str_contains($r->uri(), '{'));
 
-    $secrets = $this->a->barangays()->withoutGlobalScopes()->pluck('name')->push($this->a->name, $this->a->psgc_code);
+    $owner = Owner::withoutGlobalScopes()->create(['lgu_id' => $this->a->id, 'name' => 'Secret Owner of A']);
+    $parcel = foreignParcel($this->a);
+    $parcel->update(['owner_id' => $owner->id]);
+    $secrets = $this->a->barangays()->withoutGlobalScopes()->pluck('name')
+        ->push($this->a->name, $this->a->psgc_code, $owner->name, $parcel->pin);
 
     foreach ($routes as $route) {
-        $body = $this->actingAs($this->userB)->getJson('/'.$route->uri())->getContent();
+        $response = $this->actingAs($this->userB)->getJson('/'.$route->uri().(LIST_ROUTE_QUERIES[$route->uri()] ?? ''));
+        if (isset(LIST_ROUTE_QUERIES[$route->uri()])) {
+            // These routes must really run their search, or the check proves nothing.
+            expect($response->status())->toBe(200, "GET /{$route->uri()} returned {$response->status()}");
+        }
+        $body = $response->getContent();
         foreach ($secrets as $secret) {
             expect($body)->not->toContain($secret, "GET /{$route->uri()} leaked \"{$secret}\"");
         }
     }
 });
 
+/** One parcel of LGU A, with a PIN in the default format. */
+function foreignParcel(Lgu $a): Parcel
+{
+    return once(fn () => Parcel::factory()->create([
+        'lgu_id' => $a->id,
+        'barangay_id' => Barangay::withoutGlobalScopes()->where('lgu_id', $a->id)->value('id'),
+        'pin' => '137-14-001-01-001',
+    ]));
+}
+
 /** For each route parameter, a record of LGU A that LGU B must never reach. */
-function foreignRecord(string $parameter, Lgu $a): ?int
+function foreignRecord(string $parameter, Lgu $a): int|string|null
 {
     return match ($parameter) {
         'barangay' => Barangay::withoutGlobalScopes()->where('lgu_id', $a->id)->value('id'),
         'user' => User::factory()->create(['lgu_id' => $a->id])->id,
+        'owner' => Owner::withoutGlobalScopes()->create(['lgu_id' => $a->id, 'name' => 'Owner of A'])->id,
+        'parcel' => foreignParcel($a)->id,
+        'pin' => foreignParcel($a)->pin,
         'boundaryImport' => BoundaryImport::withoutGlobalScopes()->create([
             'lgu_id' => $a->id, 'original_name' => 'a.geojson', 'path' => 'x', 'status' => BoundaryImport::READY,
         ])->id,

@@ -74,6 +74,18 @@
         "ordinance_no": { "type": "string", "minLength": 1, "maxLength": 60 },
         "effective_year": { "type": "integer", "minimum": 1990, "maximum": 2100 }
       }
+    },
+    "mapping": {
+      "description": "Mapping checks (plan Day 19).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["area_tolerance_percent"],
+      "properties": {
+        "area_tolerance_percent": {
+          "description": "Warn when a parcel's mapped area differs from its titled area by more than this percentage.",
+          "type": "number", "minimum": 0, "maximum": 100
+        }
+      }
     }
   }
 }

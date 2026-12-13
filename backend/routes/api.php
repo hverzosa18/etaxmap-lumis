@@ -6,6 +6,9 @@ use App\Http\Controllers\BoundaryImportController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\Lgu\LguController;
 use App\Http\Controllers\Lgu\UserController;
+use App\Http\Controllers\OwnerController;
+use App\Http\Controllers\ParcelController;
+use App\Http\Controllers\ParcelMapController;
 use App\Http\Middleware\ResolveLgu;
 use Illuminate\Support\Facades\Route;
 
@@ -36,6 +39,22 @@ Route::middleware(['auth:sanctum', ResolveLgu::class])->group(function () {
     Route::put('/boundary-imports/{boundaryImport}/matches', [BoundaryImportController::class, 'updateMatches'])->name('boundary-imports.matches');
     Route::post('/boundary-imports/{boundaryImport}/save', [BoundaryImportController::class, 'save'])->name('boundary-imports.save');
     Route::get('/barangays/boundaries', [BarangayController::class, 'boundaries'])->name('barangays.boundaries');
+
+    // Owners and parcels (plan Days 16-18).
+    Route::get('/owners', [OwnerController::class, 'index'])->name('owners.index');
+    Route::get('/owners/similar', [OwnerController::class, 'similar'])->name('owners.similar');
+    Route::post('/owners', [OwnerController::class, 'store'])->name('owners.store');
+    Route::get('/owners/{owner}', [OwnerController::class, 'show'])->whereNumber('owner')->name('owners.show');
+    Route::patch('/owners/{owner}', [OwnerController::class, 'update'])->whereNumber('owner')->name('owners.update');
+    Route::delete('/owners/{owner}', [OwnerController::class, 'destroy'])->whereNumber('owner')->name('owners.destroy');
+
+    Route::get('/parcels', [ParcelController::class, 'index'])->name('parcels.index');
+    Route::get('/parcels/map', ParcelMapController::class)->name('parcels.map');
+    Route::get('/parcels/by-pin/{pin}', [ParcelController::class, 'byPin'])->name('parcels.by-pin');
+    Route::post('/parcels', [ParcelController::class, 'store'])->name('parcels.store');
+    Route::get('/parcels/{parcel}', [ParcelController::class, 'show'])->whereNumber('parcel')->name('parcels.show');
+    Route::patch('/parcels/{parcel}', [ParcelController::class, 'update'])->whereNumber('parcel')->name('parcels.update');
+    Route::delete('/parcels/{parcel}', [ParcelController::class, 'destroy'])->whereNumber('parcel')->name('parcels.destroy');
 
     // Users of the signed-in System Admin's LGU (plan Day 15).
     Route::get('/users', [UserController::class, 'index'])->name('users.index');

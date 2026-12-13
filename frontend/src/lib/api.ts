@@ -123,6 +123,8 @@ export interface LguConfig {
   tax_rates: { basic_percent: number | null; sef_percent: number | null }
   machinery: { depreciation_percent_per_year: number | null; minimum_residual_percent: number | null }
   active_smv: { ordinance_no: string; effective_year: number } | null
+  /** Warn when a parcel's mapped and titled areas differ by more than this percentage. */
+  mapping: { area_tolerance_percent: number }
 }
 
 export interface ApiLguDetail {

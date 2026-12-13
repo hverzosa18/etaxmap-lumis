@@ -1,0 +1,158 @@
+<?php
+
+namespace App\Http\Requests;
+
+use App\Domain\Gis\PostGis;
+use App\Domain\Lgus\LguConfig;
+use App\Models\Parcel;
+use App\Models\User;
+use Clickbar\Magellan\Data\Geometries\MultiPolygon;
+use Clickbar\Magellan\Data\Geometries\Polygon;
+use Clickbar\Magellan\IO\Parser\Geojson\GeojsonParser;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
+
+/**
+ * Creating or changing a parcel (plan Days 18-19). The PIN must fit the LGU's PIN format and
+ * be unique in the LGU; the class must be one of the LGU's; the shape must be a polygon in
+ * the Philippines. Invalid shapes are accepted and repaired by the database, with a warning.
+ */
+class SaveParcelRequest extends FormRequest
+{
+    /** Roughly the Philippines, with a margin, in WGS 84. */
+    private const BOUNDS = ['min_lng' => 114.0, 'max_lng' => 127.5, 'min_lat' => 4.0, 'max_lat' => 22.0];
+
+    /** Set when the shape was invalid and the database will repair it. */
+    public ?string $geometryRepairReason = null;
+
+    public function authorize(): bool
+    {
+        /** @var User $user */
+        $user = $this->user();
+        $parcel = $this->route('parcel');
+
+        if (! $parcel instanceof Parcel) {
+            return $user->can('create', Parcel::class);
+        }
+        if ($this->has('geometry') && ! $user->can('updateGeometry', $parcel)) {
+            return false;
+        }
+
+        return $user->can('update', $parcel);
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('pin')) && trim($this->input('pin')) !== '') {
+            $this->merge(['pin' => LguConfig::formatPin($this->input('pin'), $this->config()) ?? trim($this->input('pin'))]);
+        }
+        if ($this->input('pin') === '') {
+            $this->merge(['pin' => null]);
+        }
+    }
+
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        $config = $this->config();
+        $parcel = $this->route('parcel');
+        $lguId = $this->user()?->lgu_id;
+        $required = $parcel instanceof Parcel ? 'sometimes' : 'required';
+
+        return [
+            'version' => [$parcel instanceof Parcel ? 'required' : 'prohibited', 'integer'],
+            'barangay_id' => [$required, 'integer', Rule::exists('barangays', 'id')->where('lgu_id', $lguId)],
+            'pin' => ['nullable', 'string', 'regex:'.LguConfig::pinPattern($config),
+                Rule::unique('parcels', 'pin')->where('lgu_id', $lguId)->ignore($parcel instanceof Parcel ? $parcel->id : null)],
+            'section' => ['nullable', 'integer', 'min:0', 'max:9999'],
+            'lot_no' => ['nullable', 'string', 'max:50'],
+            'block_no' => ['nullable', 'string', 'max:50'],
+            'survey_no' => ['nullable', 'string', 'max:100'],
+            'title_no' => ['nullable', 'string', 'max:100'],
+            'owner_id' => ['nullable', 'integer', Rule::exists('owners', 'id')->where('lgu_id', $lguId)],
+            'classification' => [$required, 'string', Rule::in(LguConfig::classificationCodes($config))],
+            'titled_area_sqm' => ['nullable', 'numeric', 'gt:0', 'max:999999999'],
+            'assessment_status' => ['sometimes', Rule::in(array_diff(Parcel::ASSESSMENT_STATUSES, ['assessed']))],
+            'remarks' => ['nullable', 'string', 'max:2000'],
+            'geometry' => ['nullable', 'array'],
+            'geometry.type' => ['required_with:geometry', Rule::in(['Polygon', 'MultiPolygon'])],
+            'geometry.coordinates' => ['required_with:geometry', 'array', 'min:1'],
+        ];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'pin.regex' => 'The PIN does not match your LGU\'s PIN format, e.g. '.LguConfig::pinExample($this->config()).'.',
+            'pin.unique' => 'Another parcel already has this PIN.',
+            'classification.in' => 'Choose one of your LGU\'s classification codes.',
+            'assessment_status.in' => 'Assessment status can be draft, unassessed or for appraisal. A parcel becomes assessed when its FAAS is approved.',
+            'version.required' => 'Send the parcel\'s version, so changes made by someone else are not overwritten.',
+            'geometry.type.in' => 'The shape must be a polygon.',
+        ];
+    }
+
+    /** @return list<callable(Validator): void> */
+    public function after(): array
+    {
+        return [function (Validator $validator) {
+            $geometry = $this->input('geometry');
+            if (! is_array($geometry) || $validator->errors()->has('geometry*')) {
+                return;
+            }
+            $info = app(PostGis::class)->inspect($geometry);
+            if ($info === null) {
+                $validator->errors()->add('geometry', 'The shape could not be read. Send a GeoJSON Polygon or MultiPolygon in longitude/latitude (WGS 84).');
+
+                return;
+            }
+            $b = self::BOUNDS;
+            if ($info['min_lng'] < $b['min_lng'] || $info['max_lng'] > $b['max_lng'] || $info['min_lat'] < $b['min_lat'] || $info['max_lat'] > $b['max_lat']) {
+                $validator->errors()->add('geometry', 'The shape is outside the Philippines. Check that coordinates are longitude, latitude in WGS 84.');
+
+                return;
+            }
+            if ($info['points'] > 5000) {
+                $validator->errors()->add('geometry', 'The shape has too many points (over 5,000). Simplify it first.');
+
+                return;
+            }
+            if (! $info['valid']) {
+                $this->geometryRepairReason = $info['reason'];
+            }
+        }];
+    }
+
+    /**
+     * The validated fields, with the shape as a MultiPolygon and the section read from the PIN.
+     *
+     * @return array<string, mixed>
+     */
+    public function parcelData(): array
+    {
+        $data = $this->safe()->except(['version', 'geometry']);
+
+        if ($this->has('geometry')) {
+            $geometry = $this->input('geometry');
+            if ($geometry === null) {
+                $data['geom'] = null;
+            } else {
+                $parsed = app(GeojsonParser::class)->parse($geometry);
+                $data['geom'] = $parsed instanceof Polygon ? MultiPolygon::make([$parsed], 4326) : $parsed;
+            }
+        }
+        if (! empty($data['pin'])) {
+            $data['section'] = LguConfig::sectionFromPin($data['pin'], $this->config()) ?? ($data['section'] ?? null);
+        }
+
+        return $data;
+    }
+
+    /** @return array<string, mixed> */
+    private function config(): array
+    {
+        return LguConfig::resolve($this->user()?->lgu?->config);
+    }
+}
