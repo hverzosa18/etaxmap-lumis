@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { createUser, errorMessages, fetchUsers, resetUserPassword, updateUser, type ManagedUser } from '@/lib/api'
+import { createUser, errorMessages, fetchUsers, fieldErrors, resetUserPassword, updateUser, type ManagedUser } from '@/lib/api'
 import { generatePassword } from '@/lib/password'
 import { useSessionStore } from '@/stores/session'
 import { useToastStore } from '@/stores/toast'
@@ -15,6 +15,8 @@ const query = useQuery({ queryKey: ['users'], queryFn: fetchUsers })
 const users = computed(() => query.data.value?.data ?? [])
 const roles = computed(() => query.data.value?.roles ?? [])
 const errors = ref<string[]>([])
+/** Errors for the add-user form, shown under each field. */
+const formErrors = ref<Record<string, string>>({})
 const refresh = () => queryClient.invalidateQueries({ queryKey: ['users'] })
 
 // --- Add user ---
@@ -31,9 +33,14 @@ const create = useMutation({
     adding.value = false
     form.value = blank()
     errors.value = []
+    formErrors.value = {}
     refresh()
   },
-  onError: (e) => (errors.value = errorMessages(e)),
+  onError: (e) => {
+    formErrors.value = fieldErrors(e)
+    // Anything that is not about one field (e.g. no permission) goes in the list above.
+    errors.value = Object.keys(formErrors.value).length ? [] : errorMessages(e)
+  },
 })
 
 // --- Changes to existing users ---
@@ -110,18 +117,23 @@ const isMe = (u: ManagedUser) => u.id === session.user?.id
   </div>
 
   <form v-if="adding" class="form addf" @submit.prevent="create.mutate()">
-    <label class="f">Full name<input v-model="form.name" required maxlength="255" autocomplete="off" /></label>
-    <label class="f">Username<input v-model="form.username" required minlength="3" maxlength="40" pattern="[a-zA-Z0-9._\-]+" autocomplete="off" placeholder="e.g. msantos" /></label>
-    <label class="f">Email<input v-model="form.email" type="email" required maxlength="255" autocomplete="off" /></label>
+    <label class="f">Full name<input v-model="form.name" required maxlength="255" autocomplete="off" :aria-invalid="!!formErrors.name" />
+      <small v-if="formErrors.name" class="err">{{ formErrors.name }}</small></label>
+    <label class="f">Username<input v-model="form.username" required minlength="3" maxlength="40" pattern="[a-zA-Z0-9._\-]+" autocomplete="off" placeholder="e.g. msantos" :aria-invalid="!!formErrors.username" />
+      <small v-if="formErrors.username" class="err">{{ formErrors.username }}</small></label>
+    <label class="f">Email<input v-model="form.email" type="email" required maxlength="255" autocomplete="off" :aria-invalid="!!formErrors.email" />
+      <small v-if="formErrors.email" class="err">{{ formErrors.email }}</small></label>
     <label class="f">Role
-      <select v-model="form.role"><option v-for="r in roles" :key="r.value" :value="r.value">{{ r.label }}</option></select>
+      <select v-model="form.role" :aria-invalid="!!formErrors.role"><option v-for="r in roles" :key="r.value" :value="r.value">{{ r.label }}</option></select>
+      <small v-if="formErrors.role" class="err">{{ formErrors.role }}</small>
     </label>
     <label class="f wide">Initial password
-      <span class="pw"><input v-model="form.password" required minlength="10" class="mono" autocomplete="new-password" /><button type="button" class="btn" @click="form.password = generatePassword()">New</button></span>
-      <span class="mute small">At least 10 characters with upper- and lower-case letters and a number. Shown once after saving.</span>
+      <span class="pw"><input v-model="form.password" required minlength="10" class="mono" autocomplete="new-password" :aria-invalid="!!formErrors.password" /><button type="button" class="btn" @click="form.password = generatePassword()">New</button></span>
+      <small v-if="formErrors.password" class="err">{{ formErrors.password }}</small>
+      <span v-else class="mute small">At least 10 characters with upper- and lower-case letters and a number. Shown once after saving.</span>
     </label>
     <div class="iact wide">
-      <button type="button" class="btn" @click="adding = false; errors = []">Cancel</button>
+      <button type="button" class="btn" @click="adding = false; errors = []; formErrors = {}">Cancel</button>
       <button class="btn p" :disabled="create.isPending.value">{{ create.isPending.value ? 'Adding…' : 'Add user' }}</button>
     </div>
   </form>

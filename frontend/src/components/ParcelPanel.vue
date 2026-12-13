@@ -5,6 +5,7 @@ import { RouterLink } from 'vue-router'
 import StatusBadge from '@/components/StatusBadge.vue'
 import ParcelInfo from '@/components/parcel/ParcelInfo.vue'
 import ParcelEditForm from '@/components/parcel/ParcelEditForm.vue'
+import ParcelHistory from '@/components/parcel/ParcelHistory.vue'
 import PlannedTab from '@/components/parcel/PlannedTab.vue'
 import { CLASSIFICATIONS } from '@/data/reference'
 import { errorMessage } from '@/lib/api'
@@ -30,11 +31,10 @@ const parcel = computed(() => (id.value === null ? null : (query.data.value ?? n
 
 const TABS = ['Info', 'Buildings', 'Machinery', 'Businesses', 'History', 'FAAS/TD', 'Documents'] as const
 type Tab = (typeof TABS)[number]
-const PLANNED: Record<Exclude<Tab, 'Info'>, string> = {
+const PLANNED: Record<Exclude<Tab, 'Info' | 'History'>, string> = {
   Buildings: 'Buildings arrive in Phase 3 (plan Days 56–58).',
   Machinery: 'Machinery arrives in Phase 3 (plan Day 60).',
   Businesses: 'Businesses and the BPLS import arrive in Phase 3 (plan Days 66–68).',
-  History: 'Who changed what and when arrives on plan Day 26. Every change is already recorded.',
   'FAAS/TD': 'FAAS and Tax Declarations arrive in Phase 5, computed from your approved SMV schedule.',
   Documents: 'Document uploads arrive in Phase 3 (plan Day 71).',
 }
@@ -89,6 +89,7 @@ function onSaved(p: ApiParcel) {
 
         <div class="pbody" role="tabpanel">
           <ParcelInfo v-if="tab === 'Info'" :parcel="parcel" :class-name="className" />
+          <ParcelHistory v-else-if="tab === 'History'" :parcel-id="parcel.id" />
           <PlannedTab v-else :title="tab" :when="PLANNED[tab]" />
         </div>
 

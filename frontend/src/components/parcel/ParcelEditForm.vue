@@ -4,7 +4,7 @@ import axios from 'axios'
 import { useQueryClient } from '@tanstack/vue-query'
 import OwnerPicker from '@/components/parcel/OwnerPicker.vue'
 import { CLASSIFICATIONS } from '@/data/reference'
-import { errorMessage } from '@/lib/api'
+import { errorMessage, fieldErrors } from '@/lib/api'
 import { ASSESSMENT_LABELS, EDITABLE_ASSESSMENT, updateParcel, type ApiParcel, type ParcelChanges } from '@/lib/parcels'
 import { useBarangays } from '@/composables/useBarangays'
 import { useLgu } from '@/composables/useLgu'
@@ -75,15 +75,13 @@ async function save() {
     const saved = await updateParcel(props.parcel.id, props.parcel.version, body)
     queryClient.setQueryData(['parcel', saved.id], saved)
     queryClient.invalidateQueries({ queryKey: ['parcels'] })
+    queryClient.invalidateQueries({ queryKey: ['parcel', saved.id, 'history'] })
     toast.show(saved.warnings[0]?.message ?? 'Parcel saved')
     emit('saved', saved)
   } catch (e) {
     const status = axios.isAxiosError(e) ? e.response?.status : undefined
     if (status === 409) conflict.value = true
-    else if (status === 422 && axios.isAxiosError(e)) {
-      const all = (e.response?.data?.errors ?? {}) as Record<string, string[]>
-      errors.value = Object.fromEntries(Object.entries(all).map(([k, v]) => [k === 'owner_id' ? 'owner' : k, v[0] ?? '']))
-    } else if (status === 403) toast.show('Your role cannot make one of these changes.')
+    else if (status === 422) errors.value = fieldErrors(e, { owner_id: 'owner' })
     else toast.show(errorMessage(e, 'The parcel could not be saved. Try again.'))
   } finally {
     saving.value = false

@@ -16,9 +16,10 @@ app.use(router)
 app.use(VueQueryPlugin)
 
 // When the session ends (expired, signed out elsewhere, account deactivated), go back to sign-in.
+// 419 is Laravel's "session token expired", which happens when a tab is left open for hours.
 api.interceptors.response.use(undefined, (error) => {
   const url: string = error.config?.url ?? ''
-  if (error.response?.status === 401 && !url.startsWith('/auth/')) {
+  if ([401, 419].includes(error.response?.status) && !url.startsWith('/auth/')) {
     useSessionStore().clear()
     const current = router.currentRoute.value
     if (!current.meta.public) router.push({ name: 'login', query: { next: current.fullPath } })

@@ -103,8 +103,11 @@ All in **Ubuntu**, from `~/etaxmap-lumis`.
 | Follow the logs | `docker compose logs -f app` (or `web`, `queue`, `vite`, `db`) |
 | Apply new migrations after a pull | `docker compose exec app php artisan migrate` |
 | Install new PHP packages after a pull | `docker compose exec app composer install` |
+| Rebuild the PHP image after `infra/php/Dockerfile` changes in a pull | `docker compose build app && docker compose up -d` |
 | Start over with a clean database | `docker compose exec app php artisan migrate:fresh --seed` |
 | Add 2,000 fake parcels for testing (San Juan) | `docker compose exec app php artisan parcels:fake` (`--count=20000` for more, `--remove` to delete them) |
+| Make a database backup now | `docker compose exec app php artisan backup:run --only-db` |
+| Check a backup restores (throwaway container) | `infra/scripts/test-restore.sh --backup-first` (in Ubuntu, from the project folder) |
 | Run the 20,000-parcel performance check | `docker compose exec -e PERF=1 app ./vendor/bin/pest tests/Feature/Parcels/PerformanceTest.php` |
 | Pick up changes to queued job code | `docker compose restart queue` |
 | A shell inside the PHP container | `docker compose exec app bash` |
@@ -162,5 +165,6 @@ With `make` installed, `make test` and `make lint` run all of these. To install 
 | `Password authentication is not supported` | GitHub needs a token or a saved sign-in. Do step 5 of the machine setup. |
 | `env file ... backend/.env not found` | Create `backend/.env` (first run, step 1). |
 | `port is already allocated` | Another program or a second copy of this project uses the port. Stop it, or change the port in a root `.env` (see Addresses). |
+| `server version mismatch` from `pg_dump` | The PHP image is older than its Dockerfile: `docker compose build app && docker compose up -d` |
 | A boundary upload stays on "Reading…" | The queue worker is down or has old code: `docker compose restart queue`, then check `docker compose logs queue`. |
 | `419` or "page expired" when signing in | Old cookies. Reload http://localhost:5173 and sign in again. |

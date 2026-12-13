@@ -49,17 +49,19 @@ Tests use a separate database (`etaxmap_test`), so running them never wipes your
 
 ## Where things stand
 
-Weeks 0–4 of the plan (Days 1–25): the stack runs end to end, with sign-in, roles, tenant isolation, LGU settings, barangays, user management, the owner and parcel data model with its API, and the Tax Map and Parcels screens working on it: view, search and edit parcels. Drawing and splitting parcels come in Phase 2. See the [user guide](docs/user-guide.md) for what each screen does.
+Phase 1 of the plan (Days 1–30) is built: sign-in, roles, tenant isolation, LGU settings, barangays, user management, the owner and parcel data model with its API, and the Tax Map and Parcels screens working on it (view, search, edit, change history), with rate limits and nightly backups. What the Phase 1 gate still needs from people is in [docs/phase-1-gate.md](docs/phase-1-gate.md). Drawing and splitting parcels come in Phase 2. See the [user guide](docs/user-guide.md) for what each screen does.
 
 | Module | State |
 |---|---|
-| Login and access | Sanctum cookie sign-in, 5-attempt lockout. Roles and permission matrix, with pages and nav per permission. Field-app tokens. |
+| Login and access | Sanctum cookie sign-in, 5-attempt lockout per account and address, API rate limit, session cookies HTTPS-only outside development, security headers in production. Roles and permission matrix, with pages and nav per permission. Field-app tokens. |
 | Tenancy | Each request is scoped to the user's LGU in Laravel and by Postgres row-level security, with automated isolation tests and a per-LGU audit log |
 | Platform admin | Filament panel at `/admin` for super admins to manage LGUs |
 | Dashboard | Layout and empty states; parcel counts come with parcels (Day 73) |
 | Owners and parcels (API) | Owners with fuzzy name search and duplicate warnings. Parcels with PIN (checked against the LGU's format, unique per LGU), barangay, lot/block/survey/title numbers, owner, class, shape and statuses. The database repairs invalid shapes and computes areas; mapped vs titled area is checked against the LGU's tolerance; edits use a version number so nobody overwrites someone else's changes. Filters, cursor paging, PIN lookup, and a map endpoint that returns GeoJSON built in SQL. Try them in the API docs at `/docs/api`. |
 | Tax Map | Barangay boundaries; parcels loaded for the visible area only (from zoom 17), simplified for the zoom level and drawn on a canvas; colour by the LGU's own classes, assessment or tax status; details panel with tabs; edit form with an owner picker, field-level errors and a version check; base map choice. Drawing tools in Phase 2. Measured with 20,000 parcels: see [docs/performance.md](docs/performance.md). |
 | Search and Parcels screen | Header search by PIN, owner, lot or title number zooms to the parcel. Registry table with filters and cursor paging. |
+| Change history | Each parcel's History tab: who changed what and when, from the audit log, in names rather than ids; tax status changes only for those allowed to see them |
+| Backups | Nightly database backup to object storage, thinned out over time, with a missed-backup check and a tested restore script: see [docs/backups.md](docs/backups.md) |
 | Import, PIN Assignment | Placeholders listing the planned steps (Phase 2) |
 | Reports | Parcel inventory table (empty); other reports Phases 7–8 |
 | LGU Settings | Profile and logo, PIN format, classification codes, tax rates (config checked against `backend/resources/schemas/lgu-config.schema.json`), users and roles, barangays with boundary upload (Shapefile or GeoJSON, read by GDAL on the queue) |
@@ -76,4 +78,4 @@ It matches existing barangays by code, then by name, fills in missing codes and 
 
 ## Deployment
 
-CI (`.github/workflows/ci.yml`) lints and tests both apps, builds the `app` and `web` images, pushes them to GHCR on `main`, and deploys to staging over SSH once the `STAGING_HOST` variable and SSH secrets are set. Servers run [`infra/compose.prod.yaml`](infra/compose.prod.yaml) behind Caddy for HTTPS.
+CI (`.github/workflows/ci.yml`) lints and tests both apps, builds the `app` and `web` images, pushes them to GHCR on `main`, and deploys to staging over SSH once the `STAGING_HOST` variable and SSH secrets are set. Servers run [`infra/compose.prod.yaml`](infra/compose.prod.yaml) behind Caddy for HTTPS. On each server, set `BACKUP_ARCHIVE_PASSWORD` and `BACKUP_NOTIFY_EMAIL` in `.env` and run the restore test once ([docs/backups.md](docs/backups.md)).

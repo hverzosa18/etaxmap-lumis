@@ -18,7 +18,7 @@ To sign out, select your name in the top-right corner, then **Sign out**.
 
 Tick **Keep me signed in on this device** only on your own office computer.
 
-After **5 wrong passwords** in a row, your username is locked for 5 minutes. Accounts are created, reset and deactivated by your LGU's System Admin. A deactivated account is signed out at once.
+After **5 wrong passwords** in a row from the same place, your username is locked there for 5 minutes; colleagues signing in from elsewhere are not affected. Accounts are created, reset and deactivated by your LGU's System Admin. A deactivated account is signed out at once. If you leave the system open for a long time, your session expires and the sign-in page comes back; sign in again and you return to the page you were on.
 
 ### Privacy
 
@@ -163,7 +163,7 @@ Select a parcel on the map to open its details on the right:
 | Tab | Contents |
 |---|---|
 | **Info** | Barangay, section, lot and block, survey and title numbers, declared owner, classification, titled area, mapped area and how far they differ, remarks, version and when it last changed |
-| **History** | Every change to the parcel: who changed what, and when (**Coming**, plan Day 26; changes are already being recorded) |
+| **History** | Every change to the parcel, newest first: who made it, when, and each field's old and new value (owners and barangays by name). **Show older changes** goes further back. Changes to tax status appear only for Assessors and the Treasurer. |
 | **Buildings, Machinery, Businesses, Documents** | What is on the parcel (**Coming** in Phase 3) |
 | **FAAS/TD** | Valuation and Tax Declaration (**Coming**, computed from your approved SMV schedule) |
 

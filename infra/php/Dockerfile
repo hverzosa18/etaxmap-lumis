@@ -7,8 +7,16 @@ FROM php:8.4-fpm-bookworm AS base
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
+# pg_dump must match the database's major version (PostGIS 16) for backups, so the client
+# comes from the PostgreSQL project's own repository rather than Debian's (15).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends gdal-bin postgresql-client unzip git \
+    && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
+    && install -d /usr/share/postgresql-common/pgdg \
+    && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+    && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" \
+        > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends gdal-bin postgresql-client-16 unzip git \
     && rm -rf /var/lib/apt/lists/* \
     && install-php-extensions pdo_pgsql pgsql redis gd exif zip intl bcmath pcntl opcache
 

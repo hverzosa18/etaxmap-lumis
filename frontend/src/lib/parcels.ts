@@ -144,3 +144,27 @@ export async function createOwner(owner: { kind: OwnerKind; name: string; tin?: 
   const { data } = await api.post<{ data: ApiOwner; meta: { possible_duplicates: ApiOwner[] } }>('/owners', owner)
   return data
 }
+
+// --- Change history (plan Day 26) ---
+
+export interface HistoryChange {
+  field: string
+  label: string
+  old: string | null
+  new: string | null
+}
+
+export interface HistoryEntry {
+  id: number
+  event: 'created' | 'updated' | 'deleted' | 'restored'
+  at: string
+  user: { id: number; name: string } | null
+  changes: HistoryChange[]
+}
+
+export async function fetchParcelHistory(id: number, cursor?: string | null) {
+  const { data } = await api.get<{ data: HistoryEntry[]; meta: { next_cursor: string | null } }>(`/parcels/${id}/history`, {
+    params: cursor ? { cursor } : {},
+  })
+  return { data: data.data, next_cursor: data.meta.next_cursor }
+}

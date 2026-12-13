@@ -93,6 +93,8 @@ label.f input, label.f select {
   height: 42px; border: 1px solid var(--line); border-radius: 6px; padding: 0 12px;
   background: var(--card); font-size: 16px; font-weight: 400;
 }
+label.f :is(input, select, textarea)[aria-invalid='true'] { border-color: var(--red); }
+.err { color: var(--red); font-size: 12px; font-weight: 400; }
 .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; padding: 0 20px 20px; }
 .note { display: flex; gap: 10px; background: var(--blueBg); color: var(--head); padding: 12px; border-radius: 6px; font-size: 12px; line-height: 1.5; }
 .empty { display: grid; place-items: center; text-align: center; gap: 8px; padding: 60px 24px; color: var(--mute); }

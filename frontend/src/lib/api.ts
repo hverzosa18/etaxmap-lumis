@@ -83,15 +83,39 @@ export async function logout(): Promise<void> {
   await api.post('/auth/logout')
 }
 
-/** The first validation message from a Laravel 422/429 response, or a generic one. */
+/** Plain-language messages for responses that carry no validation errors (plan Day 27). */
+const STATUS_MESSAGES: Record<number, string> = {
+  401: 'You have been signed out. Sign in again to continue.',
+  403: 'Your role does not allow this. Ask your System Admin if you need it.',
+  404: 'This record no longer exists. It may have been deleted.',
+  409: 'Someone else changed this while you were working. Reload it and try again.',
+  419: 'Your session expired. Reload the page and sign in again.',
+  429: 'Too many attempts. Wait a minute and try again.',
+}
+
+/** The first validation message from a Laravel response, or a plain one for its status. */
 export function errorMessage(e: unknown, fallback = 'Something went wrong. Try again.'): string {
   if (axios.isAxiosError(e)) {
     const errors = e.response?.data?.errors as Record<string, string[]> | undefined
     const first = errors && Object.values(errors)[0]?.[0]
     if (first) return first
-    if (!e.response) return 'The server could not be reached. Check your connection.'
+    if (e.code === 'ECONNABORTED' || !e.response) return 'The server could not be reached. Check your connection.'
+    const status = e.response.status
+    if (STATUS_MESSAGES[status]) return STATUS_MESSAGES[status]
+    if (status >= 500) return 'The server had a problem. Try again; if it keeps happening, tell your System Admin.'
   }
   return fallback
+}
+
+/**
+ * Laravel's 422 errors as the first message per form field, for showing under each field.
+ * `rename` maps API names onto form names, e.g. { owner_id: 'owner' }; nested names such as
+ * "config.tax_rates.basic_percent" keep their dots.
+ */
+export function fieldErrors(e: unknown, rename: Record<string, string> = {}): Record<string, string> {
+  if (!axios.isAxiosError(e) || e.response?.status !== 422) return {}
+  const errors = (e.response.data?.errors ?? {}) as Record<string, string[]>
+  return Object.fromEntries(Object.entries(errors).map(([k, v]) => [rename[k] ?? k, v[0] ?? '']))
 }
 
 // --- Reference data for the signed-in LGU ---
