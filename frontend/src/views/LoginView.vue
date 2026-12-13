@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { errorMessage } from '@/lib/api'
 import { useSessionStore } from '@/stores/session'
 
 const router = useRouter()
@@ -9,6 +10,9 @@ const session = useSessionStore()
 
 const username = ref('')
 const password = ref('')
+const remember = ref(false)
+const busy = ref(false)
+const error = ref<string | null>(null)
 
 // Decorative parcel pattern behind the brand panel (seeded, so it never jumps).
 let seed = 7
@@ -23,11 +27,19 @@ for (let r = 0; r < 12; r++)
     pattern.push(`M${x} ${y}L${x + w} ${y + rnd() * 8}L${x + w - rnd() * 8} ${y + h}L${x + rnd() * 6} ${y + h - rnd() * 6}Z`)
   }
 
-function submit() {
-  // TODO(Day 10): POST /api/login via Sanctum (CSRF cookie first), then load the user's LGU and role.
-  session.signIn(username.value)
-  const next = typeof route.query.next === 'string' ? route.query.next : '/dashboard'
-  router.push(next)
+async function submit() {
+  busy.value = true
+  error.value = null
+  try {
+    await session.signIn(username.value.trim(), password.value, remember.value)
+    const next = typeof route.query.next === 'string' && route.query.next.startsWith('/') ? route.query.next : '/dashboard'
+    await router.push(next)
+  } catch (e) {
+    error.value = errorMessage(e, 'Sign-in failed. Try again.')
+    password.value = ''
+  } finally {
+    busy.value = false
+  }
 }
 </script>
 
@@ -56,17 +68,18 @@ function submit() {
           <div class="mute">Use your LGU-issued account. Your account decides which LGU you see.</div>
         </div>
         <label class="f">Username<input v-model="username" autocomplete="username" required /></label>
-        <label class="f">Password<input v-model="password" type="password" autocomplete="current-password" /></label>
+        <label class="f">Password<input v-model="password" type="password" autocomplete="current-password" required /></label>
         <div class="row">
-          <label class="chk"><input type="checkbox" checked /> Keep me signed in on this device</label>
+          <label class="chk"><input v-model="remember" type="checkbox" /> Keep me signed in on this device</label>
         </div>
-        <button class="btn p signin">Sign in</button>
+        <div v-if="error" class="lerr" role="alert">{{ error }}</div>
+        <button class="btn p signin" :disabled="busy">{{ busy ? 'Signing in…' : 'Sign in' }}</button>
         <div class="note">
           <span>🔒</span>
           <span>This system holds personal information protected under RA 10173 (Data Privacy Act of 2012). All access and changes are logged.</span>
         </div>
       </form>
-      <div class="mute small center">Development build · sign-in is not yet connected to the API (plan Day 10)</div>
+      <div class="mute small center">Forgot your password? Ask your LGU's system administrator to reset it.</div>
     </div>
   </section>
 </template>
@@ -110,6 +123,7 @@ function submit() {
 .chk { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .chk input { width: 18px; height: 18px; accent-color: var(--navy); }
 .signin { min-height: 46px; }
+.lerr { padding: 10px 12px; border-radius: 6px; background: var(--redBg); color: var(--red); font-size: 13px; }
 .center { text-align: center; }
 @media (max-width: 860px) {
   .login { grid-template-columns: 1fr; }

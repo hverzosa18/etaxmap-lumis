@@ -32,9 +32,13 @@ function search() {
   toast.show(`Found ${match.pin ?? 'draft parcel'} · ${match.owner}`)
 }
 
-function signOut() {
+async function signOut() {
   menuOpen.value = false
-  session.signOut()
+  try {
+    await session.signOut()
+  } catch {
+    toast.show('Signed out on this device; the server could not be reached')
+  }
   router.push({ name: 'login' })
 }
 
@@ -70,7 +74,7 @@ onBeforeUnmount(() => document.removeEventListener('click', closeMenu))
           <span class="av">{{ session.initials }}</span>
           <span>
             <b class="uname">{{ session.user?.name }}</b>
-            <span class="mute urole">{{ session.user?.role ?? 'Role not yet assigned' }}</span>
+            <span class="mute urole">{{ session.user?.roleLabel ?? 'No role assigned' }}</span>
           </span>
         </button>
         <div v-if="menuOpen" class="menu">

@@ -67,8 +67,9 @@ const router = createRouter({
   scrollBehavior: () => ({ top: 0 }),
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const session = useSessionStore()
+  await session.load()
   if (!to.meta.public && !session.isSignedIn) return { name: 'login', query: { next: to.fullPath } }
   if (to.name === 'login' && session.isSignedIn) return { name: 'dashboard' }
 })

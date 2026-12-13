@@ -43,7 +43,7 @@ Then open:
 
 | URL | Service |
 |---|---|
-| http://localhost:5173 | Web app (Vite dev server, hot reload). Any username signs in for now. |
+| http://localhost:5173 | Web app (Vite dev server, hot reload). Sign in with a seeded account (below). |
 | http://localhost:8088/api/health | API health: database, Redis, object storage |
 | http://localhost:8088/docs/api | OpenAPI docs (Scramble) |
 | http://localhost:8088/horizon | Queue dashboard (Horizon) |
@@ -76,6 +76,17 @@ docker compose exec app php artisan migrate:fresh
 docker compose down
 ```
 
+### Seeded accounts
+
+`php artisan db:seed` creates the City of San Juan (Metro Manila), its 21 barangays, the LGU roles, and two accounts:
+
+| Username | Who |
+|---|---|
+| `superadmin` | Platform super admin, not tied to any LGU |
+| `sanjuan.admin` | System Admin for the City of San Juan |
+
+Their passwords are `SEED_SUPER_ADMIN_PASSWORD` and `SEED_SANJUAN_ADMIN_PASSWORD` in `backend/.env`. Git ignores that file, so the passwords are never committed. They are read only when an account is first created. If a value is empty on a local machine, the seeder prints a random password once. In production the seeder stops until both are set.
+
 Tests use a separate database (`etaxmap_test`), so running them never wipes your dev data.
 
 ## Where things stand
@@ -84,7 +95,7 @@ Week 0 (setup) of the plan: the stack runs end to end, CI is defined, and the Vu
 
 | Module | State |
 |---|---|
-| Login | UI only; any username signs in until Sanctum sign-in lands (Day 10) |
+| Login | Sanctum cookie sign-in with username and password, 5-attempt lockout, sign-out, session check on every page |
 | Dashboard | Layout and empty states; counts come from the API (Days 13, 73) |
 | Tax Map | Leaflet map, layers, colour-by, legend, parcel details panel. No parcels until import (Week 8); drawing tools in Phase 2 |
 | Parcels | Registry table with search and filters; empty until import |

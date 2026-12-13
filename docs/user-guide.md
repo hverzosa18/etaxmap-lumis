@@ -16,7 +16,9 @@ Your account decides which LGU you see. You never choose an LGU yourself, and yo
 
 To sign out, select your name in the top-right corner, then **Sign out**.
 
-**Today:** the sign-in screen accepts any username, so the team can try the screens. **Coming:** real accounts with passwords, roles and a locked-out period after repeated failed attempts.
+Tick **Keep me signed in on this device** only on your own office computer.
+
+After **5 wrong passwords** in a row, your username is locked for 5 minutes. Accounts are created, reset and deactivated by your LGU's System Admin. A deactivated account is signed out at once.
 
 ### Privacy
 
@@ -45,6 +47,7 @@ Each user has one role in their LGU. The role decides what you can see and chang
 
 | Role | Typical work |
 |---|---|
+| **Super Admin** | Platform staff who set up LGUs. Not tied to one LGU. |
 | **System Admin** | Sets up the LGU, users, barangays, PIN format and tax rates |
 | **Assessor** | Approves FAAS, Tax Declarations and manual PIN overrides |
 | **Appraiser** | Prepares FAAS and valuations |
@@ -54,7 +57,7 @@ Each user has one role in their LGU. The role decides what you can see and chang
 | **Viewer** | Read-only access |
 | **Field Staff** | Uses the mobile field app to collect data on site |
 
-**Coming:** roles take effect once real accounts are connected. Until then, the header shows *Role not yet assigned*.
+Your role is shown under your name in the top-right corner. **Coming:** screens and buttons that adjust to your role. Today every signed-in user sees the same screens.
 
 ---
 
