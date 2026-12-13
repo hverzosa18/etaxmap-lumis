@@ -15,6 +15,7 @@ export interface SessionUser {
 
 const emptyLgu = (): LguProfile => ({
   name: null,
+  type: null,
   province: null,
   region: null,
   psgc: null,
@@ -41,6 +42,7 @@ export const useSessionStore = defineStore('session', () => {
       lgu.value = {
         ...lgu.value,
         name: u.lgu.name,
+        type: u.lgu.type,
         province: u.lgu.province,
         region: u.lgu.region,
         psgc: u.lgu.psgc_code,

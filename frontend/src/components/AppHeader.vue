@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useQueryClient } from '@tanstack/vue-query'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useHealth } from '@/composables/useHealth'
@@ -32,8 +33,11 @@ function search() {
   toast.show(`Found ${match.pin ?? 'draft parcel'} · ${match.owner}`)
 }
 
+const queryClient = useQueryClient()
+
 async function signOut() {
   menuOpen.value = false
+  queryClient.clear()
   try {
     await session.signOut()
   } catch {

@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { formatNumber, type Barangay, type HistoryEntry } from '@/data/reference'
+import { formatNumber, type HistoryEntry } from '@/data/reference'
+import { useBarangays } from '@/composables/useBarangays'
 import { useToastStore } from '@/stores/toast'
 import { useSessionStore } from '@/stores/session'
 
@@ -11,7 +12,7 @@ const toast = useToastStore()
 const session = useSessionStore()
 
 // Filled from the API: barangays (plan Day 13), inventory counts (Day 73), audit log (Day 26).
-const barangays = ref<Barangay[]>([])
+const { barangays } = useBarangays()
 const activity = ref<HistoryEntry[]>([])
 
 const totals = computed(() => ({

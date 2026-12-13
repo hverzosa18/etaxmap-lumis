@@ -42,11 +42,14 @@ export interface Barangay {
   noGeometry: number
   buildings: number
   coverage: number
+  /** Whether the barangay boundary has been uploaded. */
+  hasBoundary: boolean
 }
 
 /** Profile of the signed-in user's LGU. Null fields are not yet configured. */
 export interface LguProfile {
   name: string | null
+  type: string | null
   province: string | null
   region: string | null
   psgc: string | null

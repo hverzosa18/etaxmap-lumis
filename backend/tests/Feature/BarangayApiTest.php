@@ -1,0 +1,33 @@
+<?php
+
+use App\Models\Lgu;
+use App\Models\User;
+use Database\Seeders\SanJuanCitySeeder;
+
+beforeEach(fn () => $this->seed(SanJuanCitySeeder::class));
+
+it('lists the barangays of the user\'s own LGU', function () {
+    $lgu = Lgu::where('psgc_code', SanJuanCitySeeder::PSGC_CODE)->sole();
+    $user = User::factory()->create(['lgu_id' => $lgu->id]);
+
+    $this->actingAs($user)->getJson('/api/barangays')
+        ->assertOk()
+        ->assertJsonCount(21, 'data')
+        ->assertJsonPath('data.0.name', 'Addition Hills')
+        ->assertJsonPath('data.0.has_boundary', false);
+});
+
+it('never lists another LGU\'s barangays', function () {
+    $other = Lgu::create(['name' => 'Other City', 'type' => 'Component city', 'region' => 'X', 'psgc_code' => '0000000000']);
+    $other->barangays()->create(['name' => 'Elsewhere']);
+    $user = User::factory()->create(['lgu_id' => $other->id]);
+
+    $this->actingAs($user)->getJson('/api/barangays')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.name', 'Elsewhere');
+});
+
+it('requires sign-in', function () {
+    $this->getJson('/api/barangays')->assertUnauthorized();
+});

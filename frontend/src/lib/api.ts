@@ -90,3 +90,22 @@ export function errorMessage(e: unknown, fallback = 'Something went wrong. Try a
   }
   return fallback
 }
+
+// --- Reference data for the signed-in LGU ---
+
+export interface ApiBarangay {
+  id: number
+  name: string
+  psgc_code: string | null
+  correspondence_code: string | null
+  has_boundary: boolean
+  parcels: number
+  parcels_without_pin: number
+  parcels_without_geometry: number
+  buildings: number
+}
+
+export async function fetchBarangays(): Promise<ApiBarangay[]> {
+  const { data } = await api.get<{ data: ApiBarangay[] }>('/barangays')
+  return data.data
+}

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import StatusBadge from '@/components/StatusBadge.vue'
-import { ref } from 'vue'
-import { formatNumber, type Barangay } from '@/data/reference'
+import { useBarangays } from '@/composables/useBarangays'
+import { formatNumber } from '@/data/reference'
 import { useToastStore } from '@/stores/toast'
 
 const toast = useToastStore()
 
 // Filled from the inventory report endpoint (plan Day 75).
-const barangays = ref<Barangay[]>([])
+const { barangays } = useBarangays()
 const rows = () => barangays.value.map((b) => {
   const c = Math.round(b.parcels * 0.09)
   const i = Math.round(b.parcels * 0.02)

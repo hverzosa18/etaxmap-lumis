@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useQueryClient } from '@tanstack/vue-query'
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '@/lib/api'
@@ -7,6 +8,7 @@ import { useSessionStore } from '@/stores/session'
 const router = useRouter()
 const route = useRoute()
 const session = useSessionStore()
+const queryClient = useQueryClient()
 
 const username = ref('')
 const password = ref('')
@@ -32,6 +34,7 @@ async function submit() {
   error.value = null
   try {
     await session.signIn(username.value.trim(), password.value, remember.value)
+    queryClient.clear() // never show data cached for a previous user
     const next = typeof route.query.next === 'string' && route.query.next.startsWith('/') ? route.query.next : '/dashboard'
     await router.push(next)
   } catch (e) {

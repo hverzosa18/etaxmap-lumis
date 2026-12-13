@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { CLASSIFICATIONS, type Barangay } from '@/data/reference'
+import { useBarangays } from '@/composables/useBarangays'
+import { CLASSIFICATIONS } from '@/data/reference'
 import { useSessionStore } from '@/stores/session'
 import { useToastStore } from '@/stores/toast'
 
@@ -12,9 +13,9 @@ const SECTIONS = ['LGU profile', 'PIN format', 'Classification codes', 'Tax rate
 type Section = (typeof SECTIONS)[number]
 const section = ref<Section>('LGU profile')
 
-// Loaded from the API: users (plan Day 15) and barangays (Day 13).
+// Users are loaded from the API with user management (plan Day 15).
 const users = ref<Array<{ name: string; role: string; active: boolean; lastSignIn: string }>>([])
-const barangays = ref<Barangay[]>([])
+const { barangays } = useBarangays()
 
 function save() {
   // TODO(Days 11–12): PUT /api/lgu/config with JSON-schema validation, written to the audit log.
@@ -39,8 +40,8 @@ function save() {
           <div class="chead"><h2>LGU profile</h2></div>
           <div class="form">
             <label class="f">LGU name<input :value="session.lgu.name ?? ''" placeholder="e.g. Municipality of …" /></label>
-            <label class="f">Type<select><option value="">Choose…</option><option>Municipality</option><option>Component city</option><option>Highly urbanized city</option><option>Province</option></select></label>
-            <label class="f">Province<input :value="session.lgu.province ?? ''" /></label>
+            <label class="f">Type<select :value="session.lgu.type ?? ''"><option value="">Choose…</option><option>Municipality</option><option>Component city</option><option>Highly urbanized city</option><option>Province</option></select></label>
+            <label class="f">Province<input :value="session.lgu.province ?? ''" placeholder="None (Metro Manila)" /></label>
             <label class="f">Region<input :value="session.lgu.region ?? ''" /></label>
             <label class="f">PSGC code<input :value="session.lgu.psgc ?? ''" class="mono" inputmode="numeric" placeholder="9 digits" /></label>
             <label class="f">Logo<input type="file" accept="image/png,image/jpeg" /></label>
@@ -104,14 +105,15 @@ function save() {
         </template>
 
         <template v-else>
-          <div class="chead"><div><h2>Barangays</h2><div class="mute small">Import the PSGC barangay list, then upload boundaries as Shapefile or GeoJSON</div></div></div>
+          <div class="chead"><div><h2>Barangays</h2><div class="mute small">{{ barangays.length }} barangays · upload boundaries as Shapefile or GeoJSON</div></div></div>
           <div v-if="!barangays.length" class="empty">No barangays yet.</div>
           <div v-else class="scroll">
             <table>
-              <thead><tr><th>PSGC</th><th>Barangay</th><th>Code</th><th>Boundary</th></tr></thead>
+              <thead><tr><th>PSGC</th><th>Barangay</th><th>PIN code</th><th>Boundary</th></tr></thead>
               <tbody>
                 <tr v-for="b in barangays" :key="b.psgc">
-                  <td class="mono">{{ b.psgc }}</td><td><b>{{ b.name }}</b></td><td class="mono">{{ b.psgc.slice(-3) }}</td><td><StatusBadge tone="ok">Mapped</StatusBadge></td>
+                  <td class="mono">{{ b.psgc }}</td><td><b>{{ b.name }}</b></td><td class="mono">{{ b.psgc.slice(-3) }}</td>
+                  <td><StatusBadge :tone="b.hasBoundary ? 'ok' : 'warn'">{{ b.hasBoundary ? 'Uploaded' : 'Not uploaded' }}</StatusBadge></td>
                 </tr>
               </tbody>
             </table>
