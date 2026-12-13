@@ -107,6 +107,17 @@ it('lets encoders edit details but only mappers change shapes', function () {
         ->and($audit->old_values['geometry'])->toContain('m²');
 });
 
+it('leaves PINs to those who assign them', function () {
+    $parcel = Parcel::factory()->create(['lgu_id' => $this->lgu->id, 'barangay_id' => $this->barangay->id, 'pin' => '137-14-021-01-007']);
+
+    // Sending the PIN unchanged, in any format, is fine: forms send every field.
+    $this->actingAs($this->encoder)->patchJson("/api/parcels/{$parcel->id}", ['version' => 1, 'pin' => '13714021 01007', 'lot_no' => '7'])->assertOk();
+    $this->actingAs($this->encoder)->patchJson("/api/parcels/{$parcel->id}", ['version' => 2, 'pin' => '137-14-021-01-008'])->assertForbidden();
+    $this->actingAs($this->encoder)->patchJson("/api/parcels/{$parcel->id}", ['version' => 2, 'pin' => null])->assertForbidden();
+    $this->actingAs($this->mapper)->patchJson("/api/parcels/{$parcel->id}", ['version' => 2, 'pin' => '137-14-021-01-008'])
+        ->assertOk()->assertJsonPath('data.pin', '137-14-021-01-008');
+});
+
 it('refuses to overwrite changes someone else saved first', function () {
     $parcel = Parcel::factory()->create(['lgu_id' => $this->lgu->id, 'barangay_id' => $this->barangay->id]);
 

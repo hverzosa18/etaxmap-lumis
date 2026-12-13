@@ -33,7 +33,7 @@ The top of every screen shows:
 | Area | What it does |
 |---|---|
 | **Header** | Your LGU's name and office, the search box, and your name and role |
-| **Search box** | Type a PIN, owner name or lot number and press Enter to jump to that parcel on the Tax Map |
+| **Search box** | Type a PIN (with or without dashes), owner name, lot number or title number and press Enter. One match opens on the Tax Map; several matches are listed so you can pick one. Part of a name is enough. |
 | **Module bar** (navy) | Dashboard, Tax Map, Parcels, Import Data, PIN Assignment, Reports, LGU Settings |
 | **Right end of the module bar** | Fiscal year, the active SMV schedule, and whether the server is reachable (**API ok**) |
 
@@ -135,18 +135,24 @@ The Tax Map is where parcels are viewed and, later, drawn and edited.
 | Panel | Contents |
 |---|---|
 | **Left** | Layers, colour-by, drawing tools and map options |
-| **Centre** | The map (street base map from OpenStreetMap). Scroll or use **+ / −** to zoom; drag to pan. The bottom bar shows the cursor's coordinates and a scale. |
+| **Centre** | The map. Scroll or use **+ / −** to zoom; drag to pan. The bottom bar shows the cursor's coordinates and a scale. The map remembers where you were until you sign out. |
 | **Right** | **Parcel details** for the parcel you selected |
 
 ### Layers
 
-Tick or untick a layer to show or hide it: parcels, barangay boundary, tax map sections, buildings and businesses. Barangay boundaries appear once your System Admin uploads them; until there are parcels, the map opens framed on your barangays. The number beside each layer is how many features it holds.
+Tick or untick a layer to show or hide it.
+
+- **Parcels** appear when you zoom in to street level (zoom 17 or closer); further out, the map says *Zoom in to see parcels*. Only the parcels around what you are looking at are loaded, so the map stays quick on a slow connection. The number beside the layer is how many are loaded.
+- **Barangay boundary** appears once your System Admin uploads boundaries. On your first visit the map opens framed on your barangays.
+- **Tax map sections**, **Buildings** and **Businesses** come in later phases.
+
+**Base map:** choose **Street** (OpenStreetMap) or **None**. **Satellite** waits on the imagery licence.
 
 ### Colour by
 
 - **Class:** colour by classification (Residential, Commercial and so on).
 - **Assessment:** Assessed, For appraisal, Unassessed, Draft.
-- **Tax status:** Paid, Unpaid, Delinquent.
+- **Tax status:** Paid, Unpaid, Delinquent. Shown only to Assessors and the Treasurer.
 
 The legend in the bottom-left corner explains the colours. A dashed outline means a **draft** parcel that has no PIN yet.
 
@@ -156,16 +162,28 @@ Select a parcel on the map to open its details on the right:
 
 | Tab | Contents |
 |---|---|
-| **Info** | Section, lot and block, declared owner, classification, titled area, mapped area and how far they differ, geometry version |
-| **History** | Every change to the parcel: boundary edits, splits, merges, PIN assignment, owner changes |
-| **Buildings, Business, Docs** | Buildings, businesses and documents on the parcel (**Coming**) |
+| **Info** | Barangay, section, lot and block, survey and title numbers, declared owner, classification, titled area, mapped area and how far they differ, remarks, version and when it last changed |
+| **History** | Every change to the parcel: who changed what, and when (**Coming**, plan Day 26; changes are already being recorded) |
+| **Buildings, Machinery, Businesses, Documents** | What is on the parcel (**Coming** in Phase 3) |
 | **FAAS/TD** | Valuation and Tax Declaration (**Coming**, computed from your approved SMV schedule) |
 
-A mapped area that differs from the titled area by more than 5% is flagged in amber.
+The mapped area is computed by the system from the parcel's shape. When it differs from the titled area by more than your LGU's tolerance (10% unless your System Admin changes it under **LGU Settings → Tax rates**), the parcel shows **Check area** and the Info tab explains the difference.
+
+### Editing a parcel's details
+
+Encoders, Tax Mappers and Assessors see **Edit parcel** below the details. You can change the barangay, lot, block, survey and title numbers, declared owner, classification, titled area, assessment status and remarks.
+
+- **Declared owner:** type part of the name; spelling mistakes are fine. Choose a match, or **Add as new owner** if the person or company is not listed yet. Check the matches first, to avoid entering the same owner twice.
+- **PIN:** only Tax Mappers and Assessors can change it. It must follow your LGU's PIN format, and no two parcels can share one.
+- **Assessed** status is set when a FAAS is approved, not by hand.
+- Problems are shown under the field to fix. Nothing is saved until every field is right.
+- **If someone else saved the same parcel while you were editing,** your changes are not saved, so theirs are not overwritten. Choose **Load their version** and make your change again.
+
+Every save is recorded with your name and the time. Changing a parcel's shape comes with the drawing tools (Phase 2).
 
 ### Low-bandwidth mode
 
-On a slow connection, turn on **Low-bandwidth mode** to hide parcel labels and imagery.
+On a slow connection, turn on **Low-bandwidth mode** to hide parcel labels and the base map. Parcel numbers (the last three digits of the PIN) appear on each parcel when you zoom in very close.
 
 ### Drawing tools (Coming)
 
@@ -180,20 +198,19 @@ On a slow connection, turn on **Low-bandwidth mode** to hide parcel labels and i
 
 **Snapping** pulls corners onto neighbouring parcels. **Overlap check on save** warns you before a new boundary overlaps another parcel.
 
-**Today:** the map opens on Rizal province with no parcels. Parcels appear once your tax map is imported.
+**Today:** if your LGU has no parcels yet, the map says so and links to Import Data. Developers can add fake test parcels (see the setup guide).
 
 ---
 
 ## 7. Parcels
 
-The parcel registry as a table: PIN, lot and block, declared owner, class, area, assessment status and tax status.
+The parcel registry as a table: PIN, barangay, lot and block, declared owner, class, mapped area, assessment status and (for Assessors and the Treasurer) tax status. The most recently changed parcels come first.
 
-- Type in the search box to filter by PIN, owner or lot number.
-- Use the **class** and **status** lists to narrow the list.
-- Select a row to open that parcel on the Tax Map.
+- Type in the search box to filter by PIN, owner, lot or title number.
+- Use the **barangay**, **class** and **status** lists to narrow the list.
+- The first 50 parcels are shown; **Show 50 more** loads the next ones.
+- Select a row (or press Enter on it) to open that parcel on the Tax Map.
 - **Export** (Coming) saves the filtered list as GeoJSON, Shapefile, KML, CSV or Excel.
-
-**Today:** the table shows *No parcels yet* until parcels are imported.
 
 ---
 

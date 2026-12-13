@@ -66,6 +66,13 @@ final class FakeParcelGenerator
             $blockH = self::ROWS_PER_BLOCK * self::LOT_H + self::STREET;
             $blocksAcross = max(1, (int) ceil(sqrt($count / (self::LOTS_PER_ROW * self::ROWS_PER_BLOCK))));
 
+            // Fill each section up to the PIN's parcel field (999 for three digits). Parcels past
+            // the last section number stay without a PIN, like drafts.
+            $lengths = array_column($config['pin_format']['segments'], 'length', 'key');
+            $length = fn (string $key, int $default) => (int) ($lengths[$key] ?? $default);
+            $perSection = 10 ** $length('parcel', 3) - 1;
+            $lastSection = 10 ** $length('section', 2) - 1;
+
             $rows = [];
             for ($i = 0; $i < $count; $i++) {
                 $block = intdiv($i, self::LOTS_PER_ROW * self::ROWS_PER_BLOCK);
@@ -82,12 +89,12 @@ final class FakeParcelGenerator
                 $wkt = 'MULTIPOLYGON((('.implode(',', array_map(
                     fn ($c) => sprintf('%.8F %.8F', $lng0 + $c[0] / $mPerLng, $lat0 + $c[1] / $mPerLat), $corners)).')))';
 
-                $section = intdiv($i, 100) + 1;
+                $section = intdiv($i, $perSection) + 1;
                 // Most titles agree with the map within 5%; about one in five is off by 10-25%.
                 $off = random_int(1, 5) === 1 ? random_int(110, 125) / 100 : random_int(95, 105) / 100;
                 $titled = random_int(1, 10) <= 7 ? round((self::LOT_W - 1) * (self::LOT_H - 1) * (random_int(0, 1) ? $off : 2 - $off), 2) : null;
                 $rows[] = [
-                    $lgu->id, $barangay->id, self::pin($config, $section, $i % 100 + 1), $section,
+                    $lgu->id, $barangay->id, $section <= $lastSection ? self::pin($config, $section, $i % $perSection + 1) : null, $section,
                     (string) ($i + 1), (string) ($block + 1), $ownerIds[$i % count($ownerIds)],
                     self::weighted(array_combine($codes, array_map(fn ($c) => ['R' => 70, 'C' => 15, 'I' => 3, 'A' => 7, 'S' => 5][$c] ?? 2, $codes))),
                     $wkt, $titled,

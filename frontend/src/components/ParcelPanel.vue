@@ -1,101 +1,103 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
 import { RouterLink } from 'vue-router'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { CLASSIFICATIONS, areaSqm, pad, type Parcel } from '@/data/reference'
+import ParcelInfo from '@/components/parcel/ParcelInfo.vue'
+import ParcelEditForm from '@/components/parcel/ParcelEditForm.vue'
+import PlannedTab from '@/components/parcel/PlannedTab.vue'
+import { CLASSIFICATIONS } from '@/data/reference'
+import { errorMessage } from '@/lib/api'
+import { assessLabel, fetchParcel, taxLabel, type ApiParcel } from '@/lib/parcels'
 import { assessTone, taxTone } from '@/lib/status'
-import { useToastStore } from '@/stores/toast'
+import { useLgu } from '@/composables/useLgu'
+import { useSessionStore } from '@/stores/session'
 
-const props = defineProps<{ parcel: Parcel | null }>()
-const toast = useToastStore()
+/** The right-hand panel of the tax map: the selected parcel (plan Days 22–23). */
+const props = defineProps<{ parcelId: number | null }>()
+const emit = defineEmits<{ saved: [parcel: ApiParcel] }>()
+const session = useSessionStore()
+const { lgu } = useLgu()
 
-const TABS = ['Info', 'Buildings', 'Business', 'History', 'FAAS/TD', 'Docs'] as const
+const id = computed(() => props.parcelId)
+const query = useQuery({
+  queryKey: computed(() => ['parcel', id.value]),
+  queryFn: () => fetchParcel(id.value!),
+  enabled: computed(() => id.value !== null),
+  staleTime: 30_000,
+})
+const parcel = computed(() => (id.value === null ? null : (query.data.value ?? null)))
+
+const TABS = ['Info', 'Buildings', 'Machinery', 'Businesses', 'History', 'FAAS/TD', 'Documents'] as const
 type Tab = (typeof TABS)[number]
+const PLANNED: Record<Exclude<Tab, 'Info'>, string> = {
+  Buildings: 'Buildings arrive in Phase 3 (plan Days 56–58).',
+  Machinery: 'Machinery arrives in Phase 3 (plan Day 60).',
+  Businesses: 'Businesses and the BPLS import arrive in Phase 3 (plan Days 66–68).',
+  History: 'Who changed what and when arrives on plan Day 26. Every change is already recorded.',
+  'FAAS/TD': 'FAAS and Tax Declarations arrive in Phase 5, computed from your approved SMV schedule.',
+  Documents: 'Document uploads arrive in Phase 3 (plan Day 71).',
+}
 const tab = ref<Tab>('Info')
-watch(
-  () => props.parcel?.id,
-  () => (tab.value = 'Info'),
-)
-
-const cls = computed(() => (props.parcel ? CLASSIFICATIONS[props.parcel.cls] : null))
-const area = computed(() => (props.parcel ? areaSqm(props.parcel.ring) : 0))
-const areaDiff = computed(() =>
-  props.parcel?.titledArea ? ((area.value - props.parcel.titledArea) / props.parcel.titledArea) * 100 : null,
-)
-
-const info = computed(() => {
-  const p = props.parcel
-  if (!p || !cls.value) return []
-  return [
-    ['Tax map section', 'Section ' + pad(p.section, 2)],
-    ['Lot / Block', p.lot],
-    ['Declared owner', p.owner],
-    ['Classification', `${cls.value.name} (${p.cls})`],
-    ['Titled area', p.titledArea ? p.titledArea.toFixed(2) + ' m²' : '—'],
-  ] as const
+const editing = ref(false)
+watch(id, () => {
+  tab.value = 'Info'
+  editing.value = false
 })
 
-const PLANNED: Partial<Record<Tab, string>> = {
-  Buildings: 'Buildings arrive in Phase 3 (plan Days 56–58).',
-  Business: 'Businesses and the BPLS import arrive in Phase 3 (plan Days 66–68).',
-  Docs: 'Document uploads arrive in Phase 3 (plan Day 71).',
-  'FAAS/TD': 'FAAS and Tax Declarations arrive in Phase 5, computed from your approved SMV schedule.',
+const className = computed(() => {
+  const code = parcel.value?.classification ?? ''
+  return lgu.value?.config.classifications.find((c) => c.code === code)?.name ?? CLASSIFICATIONS[code as keyof typeof CLASSIFICATIONS]?.name ?? code
+})
+const canEdit = computed(() => session.can('parcels.edit'))
+
+function onSaved(p: ApiParcel) {
+  editing.value = false
+  emit('saved', p)
 }
 </script>
 
 <template>
-  <aside class="rp">
-    <div v-if="!parcel" class="empty">Select a parcel on the map</div>
+  <aside class="rp" aria-label="Parcel details">
+    <div v-if="parcelId === null" class="empty">Select a parcel on the map</div>
+    <div v-else-if="query.isError.value" class="empty">
+      <b class="ink">This parcel could not be loaded</b>
+      <span>{{ errorMessage(query.error.value) }}</span>
+      <button class="btn" @click="query.refetch()">Try again</button>
+    </div>
+    <div v-else-if="!parcel" class="empty" aria-busy="true">Loading parcel…</div>
     <template v-else>
       <div class="ph">
-        <div class="row"><span class="sec">PARCEL DETAILS</span><span class="mute small right">{{ parcel.lot }}</span></div>
+        <div class="row">
+          <span class="sec">PARCEL DETAILS</span>
+          <span class="mute small right">{{ parcel.lot_no ? `Lot ${parcel.lot_no}` : '' }}</span>
+        </div>
         <div class="pin">{{ parcel.pin ?? 'No PIN · Draft' }}</div>
         <div class="badges">
-          <StatusBadge :tone="assessTone[parcel.assess]">{{ parcel.assess }}</StatusBadge>
-          <StatusBadge v-if="parcel.tax !== '—'" :tone="taxTone[parcel.tax]">Tax {{ parcel.tax.toLowerCase() }} · 2026</StatusBadge>
-          <StatusBadge>{{ cls?.name }}</StatusBadge>
+          <StatusBadge :tone="assessTone[assessLabel(parcel.assessment_status)]">{{ assessLabel(parcel.assessment_status) }}</StatusBadge>
+          <StatusBadge v-if="parcel.tax_status" :tone="taxTone[taxLabel(parcel.tax_status)]">Tax {{ taxLabel(parcel.tax_status).toLowerCase() }}</StatusBadge>
+          <StatusBadge>{{ className }}</StatusBadge>
+          <StatusBadge v-if="parcel.warnings.length" tone="warn">Check area</StatusBadge>
         </div>
       </div>
 
-      <div class="ptabs scroll" role="tablist">
-        <button v-for="t in TABS" :key="t" role="tab" :aria-selected="t === tab" :class="{ on: t === tab }" @click="tab = t">
-          {{ t }}{{ t === 'Buildings' && parcel.buildings ? ' ' + parcel.buildings : '' }}
-        </button>
-      </div>
+      <ParcelEditForm v-if="editing" :parcel="parcel" @saved="onSaved" @cancel="editing = false" />
+      <template v-else>
+        <div class="ptabs scroll" role="tablist">
+          <button v-for="t in TABS" :key="t" role="tab" :aria-selected="t === tab" :class="{ on: t === tab }" @click="tab = t">{{ t }}</button>
+        </div>
 
-      <div class="pbody">
-        <template v-if="tab === 'Info'">
-          <div v-for="[k, v] in info" :key="k" class="kv">
-            <span>{{ k }}</span><b>{{ v }}</b>
-          </div>
-          <div class="kv">
-            <span>Mapped area</span>
-            <StatusBadge v-if="areaDiff !== null" :tone="Math.abs(areaDiff) > 5 ? 'warn' : 'ok'">
-              {{ areaDiff >= 0 ? '+' : '' }}{{ areaDiff.toFixed(1) }}%
-            </StatusBadge>
-            <b>{{ area.toFixed(2) }} m²</b>
-          </div>
-          <div class="kv"><span>Geometry version</span><b>v{{ parcel.version }}</b></div>
-          <div class="item bg">
-            <b>Geometry</b>
-            <span class="mute tiny">Stored in EPSG:4326 · official area computed in UTM 51N (EPSG:32651)</span>
-          </div>
-        </template>
+        <div class="pbody" role="tabpanel">
+          <ParcelInfo v-if="tab === 'Info'" :parcel="parcel" :class-name="className" />
+          <PlannedTab v-else :title="tab" :when="PLANNED[tab]" />
+        </div>
 
-        <template v-else-if="tab === 'History'">
-          <div v-for="(h, i) in parcel.history" :key="i" class="item">
-            <b>{{ h.what }}</b><span class="mute">{{ h.who }} · {{ h.when }}</span>
-          </div>
-        </template>
-
-        <div v-else class="empty">{{ PLANNED[tab] }}</div>
-      </div>
-
-      <div class="pfoot">
-        <button v-if="parcel.pin" class="btn" @click="tab = 'History'">View history</button>
-        <RouterLink v-else class="btn g" to="/pin-assignment">Assign PIN</RouterLink>
-        <button class="btn p" @click="toast.show('Parcel editing arrives on plan Day 23')">Edit parcel</button>
-      </div>
+        <div class="pfoot">
+          <RouterLink v-if="!parcel.pin" class="btn g" to="/pin-assignment">Assign PIN</RouterLink>
+          <button v-if="canEdit" class="btn p" @click="editing = true">Edit parcel</button>
+          <span v-else class="mute small">You can view this parcel. Editing needs the Encoder, Tax Mapper or Assessor role.</span>
+        </div>
+      </template>
     </template>
   </aside>
 </template>
@@ -121,12 +123,8 @@ const PLANNED: Partial<Record<Tab, string>> = {
 }
 .ptabs button.on { color: var(--head); border-bottom-color: var(--navy); }
 .pbody { padding: 6px 20px 16px; flex: 1; overflow: auto; }
-.kv { display: flex; gap: 8px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
-.kv span:first-child { color: var(--mute); margin-right: auto; }
-.kv b { text-align: right; }
-.bg { background: var(--bg); }
-.tiny { font-size: 12px; }
-.pfoot { display: flex; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--line); }
+.pfoot { display: flex; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--line); align-items: center; }
 .pfoot .btn { flex: 1; }
+.ink { color: var(--ink); }
 @media (max-width: 1100px) { .rp { border: 0; border-top: 1px solid var(--line); } }
 </style>

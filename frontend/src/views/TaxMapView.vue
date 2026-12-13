@@ -2,46 +2,48 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import L from 'leaflet'
 import type { Feature, MultiPolygon } from 'geojson'
-import { useQuery } from '@tanstack/vue-query'
-import { fetchBarangayBoundaries } from '@/lib/api'
-import { useLgu } from '@/composables/useLgu'
-import ParcelPanel from '@/components/ParcelPanel.vue'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { RouterLink } from 'vue-router'
-import {
-  CLASSIFICATIONS,
-  DEFAULT_MAP_VIEW,
-  STATUS_COLORS,
-  centroid,
-  type ColorBy,
-  type Parcel,
-} from '@/data/reference'
+import { fetchBarangayBoundaries } from '@/lib/api'
+import { assessLabel, fetchParcel, listParcels, taxLabel, type ParcelMapProps } from '@/lib/parcels'
+import { useLgu } from '@/composables/useLgu'
+import { useViewportParcels } from '@/composables/useViewportParcels'
+import ParcelPanel from '@/components/ParcelPanel.vue'
+import { CLASSIFICATIONS, DEFAULT_MAP_VIEW, STATUS_COLORS, type ColorBy } from '@/data/reference'
 import { useParcelStore } from '@/stores/parcels'
+import { useSessionStore } from '@/stores/session'
 import { useToastStore } from '@/stores/toast'
 
 const store = useParcelStore()
+const session = useSessionStore()
 const toast = useToastStore()
+const queryClient = useQueryClient()
+const viewport = useViewportParcels()
+const features = computed(() => viewport.data.value?.features ?? [])
 
 // ---------------------------------------------------------------- panel state
 type LayerKey = 'parcels' | 'brgy' | 'sections' | 'bldg' | 'biz'
-const LAYERS: Array<{ key: LayerKey; name: string; swatch: string }> = [
+const LAYERS: Array<{ key: LayerKey; name: string; swatch: string; later?: string }> = [
   { key: 'parcels', name: 'Parcels', swatch: '#F6E7A6' },
   { key: 'brgy', name: 'Barangay boundary', swatch: '#B42318' },
-  { key: 'sections', name: 'Tax map sections', swatch: '#1F5FAD' },
-  { key: 'bldg', name: 'Buildings', swatch: '#8C6D46' },
-  { key: 'biz', name: 'Businesses', swatch: '#7B3FA0' },
+  { key: 'sections', name: 'Tax map sections', swatch: '#1F5FAD', later: 'Phase 2' },
+  { key: 'bldg', name: 'Buildings', swatch: '#8C6D46', later: 'Phase 3' },
+  { key: 'biz', name: 'Businesses', swatch: '#7B3FA0', later: 'Phase 3' },
 ]
-const visible = reactive<Record<LayerKey, boolean>>({ parcels: true, brgy: true, sections: true, bldg: false, biz: false })
-const counts = computed<Partial<Record<LayerKey, number>>>(() => ({
-  parcels: store.parcels.length,
-  bldg: store.parcels.reduce((s, p) => s + p.buildings, 0),
-  biz: store.parcels.filter((p) => p.cls === 'C').length,
-}))
+const visible = reactive<Record<LayerKey, boolean>>({ parcels: true, brgy: true, sections: false, bldg: false, biz: false })
+const parcelCount = computed(() => {
+  if (viewport.tooFar.value) return ''
+  const n = features.value.length
+  return viewport.data.value?.truncated ? `${n.toLocaleString()}+` : n.toLocaleString()
+})
 
-const COLOR_BY: Array<{ key: ColorBy; label: string }> = [
+const canSeeTax = computed(() => session.can('tax.view'))
+const COLOR_BY = computed<Array<{ key: ColorBy; label: string }>>(() => [
   { key: 'cls', label: 'Class' },
   { key: 'assess', label: 'Assessment' },
-  { key: 'tax', label: 'Tax status' },
-]
+  ...(canSeeTax.value ? [{ key: 'tax' as const, label: 'Tax status' }] : []),
+])
+if (store.colorBy === 'tax' && !canSeeTax.value) store.colorBy = 'cls'
 
 const TOOLS = [
   { key: 'select', label: '↖ Select' },
@@ -63,125 +65,190 @@ const classes = computed(() =>
   lgu.value?.config.classifications ??
   Object.entries(CLASSIFICATIONS).map(([code, v]) => ({ code, name: v.name, color: v.color })),
 )
-const coords = ref('14.6512° N, 121.1023° E')
+const coords = ref('')
 
 const legend = computed(() => {
-  if (store.colorBy === 'cls')
-    return classes.value.map((c) => ({ color: c.color, label: `${c.name} (${c.code})` }))
+  if (store.colorBy === 'cls') return classes.value.map((c) => ({ color: c.color, label: `${c.name} (${c.code})` }))
   return Object.entries(STATUS_COLORS[store.colorBy]).map(([k, color]) => ({
     color,
-    label: k === '—' ? 'No status (draft)' : k,
+    label: k === '—' ? 'No status' : k,
   }))
 })
-const legendTitle = computed(
-  () => ({ cls: 'CLASSIFICATION', assess: 'ASSESSMENT STATUS', tax: 'TAX STATUS' })[store.colorBy],
-)
+const legendTitle = computed(() => ({ cls: 'CLASSIFICATION', assess: 'ASSESSMENT STATUS', tax: 'TAX STATUS' })[store.colorBy])
+
+// ---------------------------------------------------------------- base maps (plan Day 24)
+type BaseMap = 'street' | 'none' | 'satellite'
+const baseMap = ref<BaseMap>('street')
+const street = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 21,
+  maxNativeZoom: 19,
+  attribution: '&copy; OpenStreetMap contributors',
+})
+function pickBaseMap(b: BaseMap) {
+  if (b === 'satellite') return toast.show('Satellite imagery is waiting on the government-use licence')
+  baseMap.value = b
+}
 
 // ---------------------------------------------------------------- map
 const mapEl = ref<HTMLElement | null>(null)
 let map: L.Map | undefined
-const groups: Record<LayerKey | 'labels', L.LayerGroup> = {
+const groups: Record<'parcels' | 'labels' | 'brgy', L.LayerGroup> = {
   parcels: L.layerGroup(),
   labels: L.layerGroup(),
   brgy: L.layerGroup(),
-  sections: L.layerGroup(),
-  bldg: L.layerGroup(),
-  biz: L.layerGroup(),
 }
-const polygons = new Map<number, L.Polygon>()
+/** The drawn parcels by id, to restyle one without redrawing all. */
+const shapes = new Map<number, L.Path>()
+let hovered: number | null = null
 
-function fillOf(p: Parcel): string {
-  if (store.colorBy === 'cls') return classes.value.find((c) => c.code === p.cls)?.color ?? '#DDDDDD'
-  if (store.colorBy === 'assess') return STATUS_COLORS.assess[p.assess]
-  return STATUS_COLORS.tax[p.tax]
+function fillOf(p: ParcelMapProps): string {
+  if (store.colorBy === 'cls') return classes.value.find((c) => c.code === p.classification)?.color ?? '#DDDDDD'
+  if (store.colorBy === 'assess') return STATUS_COLORS.assess[assessLabel(p.assessment_status)]
+  return STATUS_COLORS.tax[taxLabel(p.tax_status)]
 }
 
-function styleOf(p: Parcel): L.PathOptions {
+function styleOf(p: ParcelMapProps): L.PathOptions {
   const selected = p.id === store.selectedId
+  const hover = p.id === hovered
   return {
-    color: selected ? '#1F5FAD' : p.pin ? '#7A6A45' : '#8A5300',
-    weight: selected ? 3 : p.pin ? 0.8 : 1.4,
+    color: selected || hover ? '#1F5FAD' : p.pin ? '#7A6A45' : '#8A5300',
+    weight: selected ? 3 : hover ? 2 : p.pin ? 0.8 : 1.4,
     dashArray: p.pin ? undefined : '4 3',
     fillColor: fillOf(p),
     fillOpacity: selected ? 0.9 : 0.75,
   }
 }
 
-function restyle() {
-  for (const p of store.parcels) polygons.get(p.id)?.setStyle(styleOf(p))
-  if (store.selectedId) polygons.get(store.selectedId)?.bringToFront()
+const propsOf = (id: number) => (shapes.get(id) as L.Path & { feature?: Feature<MultiPolygon, ParcelMapProps> })?.feature?.properties
+
+function restyleOne(id: number | null) {
+  if (id === null) return
+  const props = propsOf(id)
+  if (props) shapes.get(id)!.setStyle(styleOf(props))
+}
+
+function restyleAll() {
+  for (const [id] of shapes) restyleOne(id)
+  if (store.selectedId) (shapes.get(store.selectedId) as L.Polygon | undefined)?.bringToFront()
 }
 
 function drawParcels() {
   groups.parcels.clearLayers()
+  shapes.clear()
+  const data = viewport.data.value
+  if (!data) return drawLabels()
+  groups.parcels.addLayer(
+    L.geoJSON<ParcelMapProps>(data, {
+      style: (f) => styleOf(f!.properties),
+      onEachFeature: (f: Feature<MultiPolygon, ParcelMapProps>, layer) => {
+        const id = f.properties.id
+        shapes.set(id, layer as L.Path)
+        layer.on('click', () => store.select(id))
+        layer.on('mouseover', () => {
+          hovered = id
+          restyleOne(id)
+        })
+        layer.on('mouseout', () => {
+          if (hovered === id) hovered = null
+          restyleOne(id)
+        })
+      },
+    }),
+  )
+  restyleAll()
+  drawLabels()
+}
+
+/** Last digits of the PIN on each parcel, when zoomed in close enough to read them. */
+const LABEL_ZOOM = 19
+const MAX_LABELS = 800
+function drawLabels() {
   groups.labels.clearLayers()
-  groups.bldg.clearLayers()
-  groups.biz.clearLayers()
-  polygons.clear()
-  for (const p of store.parcels) {
-    const poly = L.polygon(p.ring, styleOf(p)).on('click', () => store.select(p.id))
-    poly.on('mouseover', () => poly.setStyle({ weight: 2, color: '#1F5FAD' }))
-    poly.on('mouseout', () => poly.setStyle(styleOf(p)))
-    polygons.set(p.id, poly)
-    groups.parcels.addLayer(poly)
-    const c = centroid(p.ring)
-    if (p.pin)
-      groups.labels.addLayer(
-        L.marker(c, { interactive: false, icon: L.divIcon({ className: 'plabel', html: p.pin.slice(-3), iconSize: [30, 12] }) }),
-      )
-    if (p.buildings)
-      groups.bldg.addLayer(L.rectangle([[c[0] + 0.000005, c[1] - 0.00002], [c[0] + 0.00003, c[1] + 0.00002]], {
-        color: '#8C6D46', weight: 0, fillOpacity: 0.75, interactive: false,
-      }))
-    if (p.cls === 'C')
-      groups.biz.addLayer(L.circleMarker([c[0] - 0.000025, c[1] + 0.000025], {
-        radius: 4, color: '#fff', weight: 1, fillColor: '#7B3FA0', fillOpacity: 1, interactive: false,
-      }))
+  if (!map || lowBandwidth.value || !visible.parcels || map.getZoom() < LABEL_ZOOM) return
+  const view = map.getBounds()
+  let n = 0
+  for (const [id, layer] of shapes) {
+    const props = propsOf(id)
+    const bounds = (layer as L.Polygon).getBounds()
+    if (!props?.pin || !view.intersects(bounds)) continue
+    if (++n > MAX_LABELS) break
+    const label = document.createElement('span')
+    label.textContent = props.pin.slice(-3)
+    groups.labels.addLayer(
+      L.marker(bounds.getCenter(), { interactive: false, icon: L.divIcon({ className: 'plabel', html: label, iconSize: [30, 12] }) }),
+    )
   }
-  restyle()
 }
 
 function applyVisibility() {
   if (!map) return
-  for (const key of Object.keys(visible) as LayerKey[]) {
-    const show = visible[key]
-    if (show && !map.hasLayer(groups[key])) groups[key].addTo(map)
-    if (!show && map.hasLayer(groups[key])) map.removeLayer(groups[key])
+  const want = { parcels: visible.parcels && !viewport.tooFar.value, brgy: visible.brgy, labels: visible.parcels }
+  for (const key of Object.keys(want) as Array<keyof typeof want>) {
+    if (want[key] && !map.hasLayer(groups[key])) groups[key].addTo(map)
+    if (!want[key] && map.hasLayer(groups[key])) map.removeLayer(groups[key])
   }
-  const showLabels = visible.parcels && !lowBandwidth.value && map.getZoom() >= 18
-  if (showLabels && !map.hasLayer(groups.labels)) groups.labels.addTo(map)
-  if (!showLabels && map.hasLayer(groups.labels)) map.removeLayer(groups.labels)
+  const showStreet = baseMap.value === 'street'
+  if (showStreet && !map.hasLayer(street)) street.addTo(map).bringToBack()
+  if (!showStreet && map.hasLayer(street)) map.removeLayer(street)
+}
+
+// The view is kept for the session, so coming back to the map returns to the same place.
+const VIEW_KEY = 'taxmap.view'
+function savedView(): { center: [number, number]; zoom: number } | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(VIEW_KEY) ?? 'null')
+  } catch {
+    return null
+  }
 }
 
 onMounted(() => {
-  map = L.map(mapEl.value!, { zoomControl: false, maxZoom: 21, zoomSnap: 0.25 })
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 21,
-    maxNativeZoom: 19,
-    attribution: '&copy; OpenStreetMap contributors',
-  }).addTo(map)
+  // Canvas draws thousands of parcels far faster than one SVG element each.
+  map = L.map(mapEl.value!, { zoomControl: false, maxZoom: 21, zoomSnap: 0.25, preferCanvas: true })
   L.control.zoom({ position: 'topright' }).addTo(map)
   L.control.scale({ position: 'bottomright', imperial: false }).addTo(map)
 
-  // Tax map sections (plan Day 39) will be drawn into groups.sections.
-  drawParcels()
-  if (store.parcels.length)
-    map.fitBounds(L.latLngBounds(store.parcels.flatMap((p) => p.ring)), { padding: [16, 16] })
+  const saved = savedView()
+  if (saved) map.setView(saved.center, saved.zoom)
   else map.setView(DEFAULT_MAP_VIEW.center, DEFAULT_MAP_VIEW.zoom)
+  applyVisibility()
   drawBarangays()
+
+  map.on('moveend', () => {
+    const c = map!.getCenter()
+    sessionStorage.setItem(VIEW_KEY, JSON.stringify({ center: [c.lat, c.lng], zoom: map!.getZoom() }))
+    drawLabels()
+  })
   map.on('zoomend', applyVisibility)
   map.on('mousemove', (e: L.LeafletMouseEvent) => {
     coords.value = `${e.latlng.lat.toFixed(5)}° N, ${e.latlng.lng.toFixed(5)}° E`
   })
-  applyVisibility()
-  if (store.selected) map.panTo(centroid(store.selected.ring))
+  viewport.attach(map)
+  if (store.focusId) zoomTo(store.focusId)
 })
 
 onBeforeUnmount(() => map?.remove())
 
+// ---------------------------------------------------------------- zoom to a parcel (search, parcel list)
+async function zoomTo(id: number) {
+  try {
+    const parcel = await queryClient.fetchQuery({ queryKey: ['parcel', id], queryFn: () => fetchParcel(id) })
+    if (!map) return
+    if (!parcel.geometry) return toast.show(`${parcel.pin ?? 'This parcel'} has no shape on the map yet`)
+    map.fitBounds(L.geoJSON(parcel.geometry).getBounds(), { padding: [40, 40], maxZoom: 19 })
+  } catch {
+    toast.show('That parcel could not be loaded')
+  } finally {
+    store.focusId = null
+  }
+}
+watch(
+  () => store.focusId,
+  (id) => id && map && zoomTo(id),
+)
+
 // ---------------------------------------------------------------- barangay boundaries (plan Day 15)
 const boundaries = useQuery({ queryKey: ['barangay-boundaries'], queryFn: fetchBarangayBoundaries, staleTime: 5 * 60_000 })
-let fittedToBarangays = false
 
 function drawBarangays() {
   const data = boundaries.data.value
@@ -203,42 +270,61 @@ function drawBarangays() {
     },
   })
   groups.brgy.addLayer(layer)
-  // With no parcels yet, frame the LGU by its barangays instead of the default view.
-  if (!store.parcels.length && !fittedToBarangays && data.features.length) {
-    map.fitBounds(layer.getBounds(), { padding: [16, 16] })
-    fittedToBarangays = true
-  }
+  // On a first visit, frame the LGU by its barangays instead of the default view.
+  if (!savedView() && !store.focusId && data.features.length) map.fitBounds(layer.getBounds(), { padding: [16, 16] })
 }
 watch(() => boundaries.data.value, drawBarangays)
 
-watch(() => store.colorBy, restyle)
-watch(classes, restyle)
-watch(() => store.selectedId, (id, old) => {
-  restyle()
-  if (old) {
-    const prev = store.parcels.find((p) => p.id === old)
-    if (prev) polygons.get(old)?.setStyle(styleOf(prev))
-  }
+// Whether the LGU has any parcels at all, for the empty state.
+const anyParcels = useQuery({
+  queryKey: ['parcels', 'any'],
+  queryFn: async () => (await listParcels({}, null, 1)).data.length > 0,
+  staleTime: 60_000,
 })
-watch([visible, lowBandwidth], applyVisibility, { deep: true })
-watch(lowBandwidth, (on) => toast.show(on ? 'Low-bandwidth mode on · labels hidden' : 'Low-bandwidth mode off'))
+
+watch(() => viewport.data.value, drawParcels)
+watch(() => store.colorBy, restyleAll)
+watch(classes, restyleAll)
+watch(
+  () => store.selectedId,
+  (id, old) => {
+    restyleOne(old)
+    restyleOne(id)
+    if (id) (shapes.get(id) as L.Polygon | undefined)?.bringToFront()
+  },
+)
+watch([visible, lowBandwidth, baseMap, viewport.tooFar], () => {
+  applyVisibility()
+  drawLabels()
+})
+watch(lowBandwidth, (on) => {
+  if (on) baseMap.value = 'none'
+  toast.show(on ? 'Low-bandwidth mode on · labels and base map hidden' : 'Low-bandwidth mode off')
+})
+
+function onSaved() {
+  viewport.refresh()
+}
 </script>
 
 <template>
   <div class="ws">
     <aside class="lp">
-      <div class="row"><b class="head">Layers</b><span class="mute small right">No barangay loaded</span></div>
+      <div class="row">
+        <b class="head">Layers</b>
+        <span class="mute small right" aria-live="polite">{{ viewport.loading.value ? 'Loading…' : '' }}</span>
+      </div>
       <div class="layers">
-        <label v-for="l in LAYERS" :key="l.key" class="lyr">
-          <input v-model="visible[l.key]" type="checkbox" />
+        <label v-for="l in LAYERS" :key="l.key" class="lyr" :class="{ later: l.later }">
+          <input v-model="visible[l.key]" type="checkbox" :disabled="!!l.later" />
           <span class="sw" :style="{ background: l.swatch }" />{{ l.name }}
-          <em>{{ counts[l.key] ?? '' }}</em>
+          <em>{{ l.later ?? (l.key === 'parcels' ? parcelCount : '') }}</em>
         </label>
       </div>
 
       <div class="sec">COLOUR BY</div>
       <div class="seg">
-        <button v-for="c in COLOR_BY" :key="c.key" :class="{ on: store.colorBy === c.key }" @click="store.colorBy = c.key">
+        <button v-for="c in COLOR_BY" :key="c.key" :class="{ on: store.colorBy === c.key }" :aria-pressed="store.colorBy === c.key" @click="store.colorBy = c.key">
           {{ c.label }}
         </button>
       </div>
@@ -249,20 +335,26 @@ watch(lowBandwidth, (on) => toast.show(on ? 'Low-bandwidth mode on · labels hid
       </div>
       <label class="tg"><span>Snapping<small>Vertices · 2.0 m tolerance · Phase 2</small></span><input type="checkbox" checked disabled /></label>
       <label class="tg"><span>Overlap check on save<small>Warn before saving · Phase 2</small></span><input type="checkbox" checked disabled /></label>
-      <label class="tg"><span>Low-bandwidth mode<small>Hide labels and imagery</small></span><input v-model="lowBandwidth" type="checkbox" /></label>
+      <label class="tg"><span>Low-bandwidth mode<small>Hide labels and the base map</small></span><input v-model="lowBandwidth" type="checkbox" /></label>
     </aside>
 
     <div class="mapw">
       <div ref="mapEl" class="map" aria-label="Tax map" />
-      <div class="ov hint">Select mode · click a parcel to view its details</div>
-      <div v-if="!store.parcels.length" class="ov nodata">
+      <div class="ov hint" role="status">
+        <template v-if="viewport.error.value">{{ viewport.error.value }}</template>
+        <template v-else-if="viewport.tooFar.value && visible.parcels">Zoom in to see parcels</template>
+        <template v-else-if="viewport.data.value?.truncated">Showing the first {{ parcelCount.slice(0, -1) }} parcels · zoom in to see all</template>
+        <template v-else>Select mode · click a parcel to view its details</template>
+      </div>
+      <div v-if="anyParcels.data.value === false" class="ov nodata">
         <b>No parcels on the map yet</b>
         <span class="mute">Parcels appear here once your tax map is imported or drawn.</span>
         <RouterLink class="btn" to="/import">Go to Import Data</RouterLink>
       </div>
-      <div class="ov bmap">
-        <button class="on">Street</button>
-        <button @click="toast.show('Satellite imagery is waiting on the government-use licence')">Satellite</button>
+      <div class="ov bmap" role="group" aria-label="Base map">
+        <button :class="{ on: baseMap === 'street' }" :aria-pressed="baseMap === 'street'" @click="pickBaseMap('street')">Street</button>
+        <button :class="{ on: baseMap === 'none' }" :aria-pressed="baseMap === 'none'" @click="pickBaseMap('none')">None</button>
+        <button @click="pickBaseMap('satellite')">Satellite</button>
       </div>
       <div class="ov legend">
         <b class="sec">{{ legendTitle }}</b>
@@ -272,7 +364,7 @@ watch(lowBandwidth, (on) => toast.show(on ? 'Low-bandwidth mode on · labels hid
       <div class="ov coords"><span class="mono mute">{{ coords }} · EPSG:4326</span></div>
     </div>
 
-    <ParcelPanel :parcel="store.selected" />
+    <ParcelPanel :parcel-id="store.selectedId" @saved="onSaved" />
   </div>
 </template>
 
@@ -314,6 +406,8 @@ watch(lowBandwidth, (on) => toast.show(on ? 'Low-bandwidth mode on · labels hid
 .nodata { top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 18px 20px; display: grid; gap: 8px; justify-items: center; text-align: center; font-size: 13px; max-width: 320px; }
 
 :deep(.plabel) { font: 500 9px var(--mono); color: #5a4a22; text-align: center; }
+.lyr.later { color: var(--mute); cursor: default; }
+.lyr input:disabled { opacity: 0.4; }
 
 @media (max-width: 1100px) {
   .ws { grid-template-columns: 1fr; height: auto; }

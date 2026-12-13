@@ -1,27 +1,55 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { useInfiniteQuery } from '@tanstack/vue-query'
 import { useRouter } from 'vue-router'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { CLASSIFICATIONS, areaSqm, type AssessStatus, type ClassCode } from '@/data/reference'
+import { CLASSIFICATIONS } from '@/data/reference'
+import { errorMessage } from '@/lib/api'
+import { ASSESSMENT_LABELS, assessLabel, listParcels, taxLabel, type AssessmentCode, type ParcelFilters } from '@/lib/parcels'
 import { assessTone } from '@/lib/status'
+import { useBarangays } from '@/composables/useBarangays'
+import { useLgu } from '@/composables/useLgu'
 import { useParcelStore } from '@/stores/parcels'
+import { useSessionStore } from '@/stores/session'
 import { useToastStore } from '@/stores/toast'
 
 const router = useRouter()
 const store = useParcelStore()
+const session = useSessionStore()
 const toast = useToastStore()
+const { barangays } = useBarangays()
+const { lgu } = useLgu()
 
-const q = ref('')
-const cls = ref<ClassCode | ''>('')
-const status = ref<AssessStatus | ''>('')
-const STATUSES: AssessStatus[] = ['Assessed', 'For appraisal', 'Unassessed', 'Draft']
-
-const rows = computed(() =>
-  store.search(q.value).filter((p) => (!cls.value || p.cls === cls.value) && (!status.value || p.assess === status.value)),
+const classes = computed(
+  () => lgu.value?.config.classifications ?? Object.entries(CLASSIFICATIONS).map(([code, v]) => ({ code, name: v.name, color: v.color })),
 )
+const className = (code: string) => classes.value.find((c) => c.code === code)?.name ?? code
+const canSeeTax = computed(() => session.can('tax.view'))
+
+// The search box waits for a pause in typing; the dropdowns apply at once.
+const q = ref('')
+const filters = reactive<ParcelFilters>({ q: '', barangay_id: '', classification: '', assessment_status: '' })
+let timer: ReturnType<typeof setTimeout> | undefined
+watch(q, (v) => {
+  clearTimeout(timer)
+  timer = setTimeout(() => (filters.q = v.trim()), 300)
+})
+
+const PAGE = 50
+const query = useInfiniteQuery({
+  queryKey: computed(() => ['parcels', 'list', { ...filters }]),
+  queryFn: ({ pageParam }) => listParcels(filters, pageParam, PAGE),
+  initialPageParam: null as string | null,
+  getNextPageParam: (last) => last.next_cursor,
+  staleTime: 30_000,
+})
+const rows = computed(() => query.data.value?.pages.flatMap((p) => p.data) ?? [])
+const filtered = computed(() => Object.values(filters).some((v) => v !== '' && v != null))
+const STATUSES = Object.keys(ASSESSMENT_LABELS) as AssessmentCode[]
+const m2 = (v: number | null) => (v === null ? '—' : `${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m²`)
 
 function open(id: number) {
-  store.select(id)
+  store.focus(id)
   router.push({ name: 'tax-map' })
 }
 </script>
@@ -33,42 +61,67 @@ function open(id: number) {
         <h1>Parcels</h1>
         <div class="mute small">Parcel registry · select a row to open it on the map</div>
       </div>
-      <button class="btn" :disabled="!store.parcels.length" @click="toast.show('Exports to GeoJSON, Shapefile, KML, CSV and Excel arrive on plan Day 46')">Export</button>
+      <button class="btn" :disabled="!rows.length" @click="toast.show('Exports to GeoJSON, Shapefile, KML, CSV and Excel arrive on plan Day 46')">Export</button>
     </div>
     <div class="card">
-      <div class="chead"><h2>{{ rows.length }} of {{ store.parcels.length }} parcels</h2></div>
+      <div class="chead">
+        <h2>{{ rows.length.toLocaleString() }}{{ query.hasNextPage.value ? '+' : '' }} parcels{{ filtered ? ' match' : '' }}</h2>
+      </div>
       <div class="filters">
-        <input v-model="q" placeholder="Search PIN, owner or lot no." aria-label="Search parcels" />
-        <select v-model="cls" aria-label="Classification">
-          <option value="">All classes</option>
-          <option v-for="(v, k) in CLASSIFICATIONS" :key="k" :value="k">{{ v.name }}</option>
+        <input v-model="q" type="search" placeholder="Search PIN, owner, lot or title no." aria-label="Search parcels" />
+        <select v-model="filters.barangay_id" aria-label="Barangay">
+          <option value="">All barangays</option>
+          <option v-for="b in barangays" :key="b.id" :value="b.id">{{ b.name }}</option>
         </select>
-        <select v-model="status" aria-label="Status">
+        <select v-model="filters.classification" aria-label="Classification">
+          <option value="">All classes</option>
+          <option v-for="c in classes" :key="c.code" :value="c.code">{{ c.name }}</option>
+        </select>
+        <select v-model="filters.assessment_status" aria-label="Assessment status">
           <option value="">All statuses</option>
-          <option v-for="s in STATUSES" :key="s">{{ s }}</option>
+          <option v-for="s in STATUSES" :key="s" :value="s">{{ ASSESSMENT_LABELS[s] }}</option>
         </select>
       </div>
-      <div v-if="!store.parcels.length" class="empty">
+
+      <div v-if="query.isPending.value" class="empty" aria-busy="true">Loading parcels…</div>
+      <div v-else-if="query.isError.value" class="empty">
+        <b class="ink">Parcels could not be loaded</b>
+        <span>{{ errorMessage(query.error.value) }}</span>
+        <button class="btn" @click="query.refetch()">Try again</button>
+      </div>
+      <div v-else-if="!rows.length && !filtered" class="empty">
         <b class="ink">No parcels yet</b>
         <span>Parcels are added by importing your existing tax map or drawing them on the Tax Map.</span>
+      </div>
+      <div v-else-if="!rows.length" class="empty">
+        <b class="ink">No parcel matches these filters</b>
       </div>
       <div v-else class="scroll">
         <table>
           <thead>
-            <tr><th>PIN</th><th>Lot / Block</th><th>Declared owner</th><th>Class</th><th>Area</th><th>Assessment</th><th>Tax status</th></tr>
+            <tr>
+              <th>PIN</th><th>Barangay</th><th>Lot / Block</th><th>Declared owner</th><th>Class</th><th>Area</th><th>Assessment</th>
+              <th v-if="canSeeTax">Tax status</th>
+            </tr>
           </thead>
           <tbody>
-            <tr v-for="p in rows" :key="p.id" class="click" @click="open(p.id)">
+            <tr v-for="p in rows" :key="p.id" class="click" tabindex="0" @click="open(p.id)" @keydown.enter="open(p.id)">
               <td class="mono"><template v-if="p.pin">{{ p.pin }}</template><StatusBadge v-else tone="warn">No PIN</StatusBadge></td>
-              <td>{{ p.lot }}</td>
-              <td>{{ p.owner }}</td>
-              <td>{{ CLASSIFICATIONS[p.cls].name }}</td>
-              <td>{{ areaSqm(p.ring).toFixed(2) }} m²</td>
-              <td><StatusBadge :tone="assessTone[p.assess]">{{ p.assess }}</StatusBadge></td>
-              <td>{{ p.tax }}</td>
+              <td>{{ p.barangay?.name }}</td>
+              <td>{{ [p.lot_no, p.block_no].filter(Boolean).join(' / ') || '—' }}</td>
+              <td>{{ p.owner?.name ?? '—' }}</td>
+              <td>{{ className(p.classification) }}</td>
+              <td class="num">{{ p.has_geometry ? m2(p.area_sqm) : 'Not mapped' }}</td>
+              <td><StatusBadge :tone="assessTone[assessLabel(p.assessment_status)]">{{ assessLabel(p.assessment_status) }}</StatusBadge></td>
+              <td v-if="canSeeTax">{{ taxLabel(p.tax_status) }}</td>
             </tr>
           </tbody>
         </table>
+        <div v-if="query.hasNextPage.value" class="more">
+          <button class="btn" :disabled="query.isFetchingNextPage.value" @click="query.fetchNextPage()">
+            {{ query.isFetchingNextPage.value ? 'Loading…' : `Show ${PAGE} more` }}
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -80,4 +133,6 @@ function open(id: number) {
 .filters select { height: 40px; border: 1px solid var(--line); border-radius: 6px; padding: 0 12px; background: var(--card); font-size: 16px; }
 .filters input { flex: 1; min-width: 200px; }
 .ink { color: var(--ink); }
+.num { text-align: right; white-space: nowrap; }
+.more { display: flex; justify-content: center; padding: 16px; border-top: 1px solid var(--line); }
 </style>

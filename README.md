@@ -49,7 +49,7 @@ Tests use a separate database (`etaxmap_test`), so running them never wipes your
 
 ## Where things stand
 
-Weeks 0–3 of the plan (Days 1–20): the stack runs end to end, with sign-in, roles, tenant isolation, LGU settings, barangays, user management, and the owner and parcel data model with its API. The Vue screens follow the prototype; the map and parcel screens are connected to the parcel API in Week 4. See the [user guide](docs/user-guide.md) for what each screen does.
+Weeks 0–4 of the plan (Days 1–25): the stack runs end to end, with sign-in, roles, tenant isolation, LGU settings, barangays, user management, the owner and parcel data model with its API, and the Tax Map and Parcels screens working on it: view, search and edit parcels. Drawing and splitting parcels come in Phase 2. See the [user guide](docs/user-guide.md) for what each screen does.
 
 | Module | State |
 |---|---|
@@ -57,9 +57,9 @@ Weeks 0–3 of the plan (Days 1–20): the stack runs end to end, with sign-in, 
 | Tenancy | Each request is scoped to the user's LGU in Laravel and by Postgres row-level security, with automated isolation tests and a per-LGU audit log |
 | Platform admin | Filament panel at `/admin` for super admins to manage LGUs |
 | Dashboard | Layout and empty states; parcel counts come with parcels (Day 73) |
-| Tax Map | Leaflet map with the barangay boundary layer, colour-by with the LGU's own classes, parcel details panel. No parcels until import (Week 8); drawing tools in Phase 2 |
 | Owners and parcels (API) | Owners with fuzzy name search and duplicate warnings. Parcels with PIN (checked against the LGU's format, unique per LGU), barangay, lot/block/survey/title numbers, owner, class, shape and statuses. The database repairs invalid shapes and computes areas; mapped vs titled area is checked against the LGU's tolerance; edits use a version number so nobody overwrites someone else's changes. Filters, cursor paging, PIN lookup, and a map endpoint that returns GeoJSON built in SQL. Try them in the API docs at `/docs/api`. |
-| Parcels screen | Registry table with search and filters; connected to the API in Week 4 |
+| Tax Map | Barangay boundaries; parcels loaded for the visible area only (from zoom 17), simplified for the zoom level and drawn on a canvas; colour by the LGU's own classes, assessment or tax status; details panel with tabs; edit form with an owner picker, field-level errors and a version check; base map choice. Drawing tools in Phase 2. Measured with 20,000 parcels: see [docs/performance.md](docs/performance.md). |
+| Search and Parcels screen | Header search by PIN, owner, lot or title number zooms to the parcel. Registry table with filters and cursor paging. |
 | Import, PIN Assignment | Placeholders listing the planned steps (Phase 2) |
 | Reports | Parcel inventory table (empty); other reports Phases 7–8 |
 | LGU Settings | Profile and logo, PIN format, classification codes, tax rates (config checked against `backend/resources/schemas/lgu-config.schema.json`), users and roles, barangays with boundary upload (Shapefile or GeoJSON, read by GDAL on the queue) |

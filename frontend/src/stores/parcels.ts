@@ -1,30 +1,23 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
-import type { ColorBy, Parcel } from '@/data/reference'
+import { ref } from 'vue'
+import type { ColorBy } from '@/data/reference'
 
-/**
- * Parcels of the open barangay. Empty until the parcel API (plan Day 18) and the
- * tax map import (plan Week 8) exist.
- */
+/** What the tax map shows: the selected parcel, the colouring, and a parcel to zoom to. */
 export const useParcelStore = defineStore('parcels', () => {
-  const parcels = ref<Parcel[]>([])
   const selectedId = ref<number | null>(null)
   const colorBy = ref<ColorBy>('cls')
-
-  const selected = computed(() => parcels.value.find((p) => p.id === selectedId.value) ?? null)
+  /** Set by search and the parcel list; the tax map zooms to it, then clears it. */
+  const focusId = ref<number | null>(null)
 
   function select(id: number | null) {
     selectedId.value = id
   }
 
-  /** Search by PIN, owner or lot number (case-insensitive). */
-  function search(query: string): Parcel[] {
-    const q = query.trim().toLowerCase()
-    if (!q) return parcels.value
-    return parcels.value.filter(
-      (p) => (p.pin ?? '').includes(q) || p.owner.toLowerCase().includes(q) || p.lot.toLowerCase().includes(q),
-    )
+  /** Selects a parcel and asks the map to zoom to it. */
+  function focus(id: number) {
+    selectedId.value = id
+    focusId.value = id
   }
 
-  return { parcels, selectedId, selected, colorBy, select, search }
+  return { selectedId, colorBy, focusId, select, focus }
 })

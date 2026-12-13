@@ -105,6 +105,7 @@ All in **Ubuntu**, from `~/etaxmap-lumis`.
 | Install new PHP packages after a pull | `docker compose exec app composer install` |
 | Start over with a clean database | `docker compose exec app php artisan migrate:fresh --seed` |
 | Add 2,000 fake parcels for testing (San Juan) | `docker compose exec app php artisan parcels:fake` (`--count=20000` for more, `--remove` to delete them) |
+| Run the 20,000-parcel performance check | `docker compose exec -e PERF=1 app ./vendor/bin/pest tests/Feature/Parcels/PerformanceTest.php` |
 | Pick up changes to queued job code | `docker compose restart queue` |
 | A shell inside the PHP container | `docker compose exec app bash` |
 | The database prompt | `docker compose exec db psql -U etaxmap etaxmap` |

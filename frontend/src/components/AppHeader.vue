@@ -6,6 +6,8 @@ import { useHealth } from '@/composables/useHealth'
 import { useParcelStore } from '@/stores/parcels'
 import { useSessionStore } from '@/stores/session'
 import { useToastStore } from '@/stores/toast'
+import { errorMessage } from '@/lib/api'
+import { assessLabel, findParcels, type ApiParcel } from '@/lib/parcels'
 
 const router = useRouter()
 const session = useSessionStore()
@@ -26,13 +28,35 @@ const apiStatus = computed(() => {
   return health.data.value?.status === 'ok' ? 'API ok' : 'API degraded'
 })
 
-function search() {
-  if (!query.value.trim()) return
-  const match = parcels.search(query.value)[0]
-  if (!match) return toast.show(`No parcel matches “${query.value}”`)
-  parcels.select(match.id)
+// ---------------------------------------------------------------- parcel search (plan Day 24)
+const results = ref<ApiParcel[] | null>(null)
+const searching = ref(false)
+const searchEl = ref<HTMLElement | null>(null)
+
+/** Searches PIN, owner, lot no. and title no.; one match opens straight on the map. */
+async function search() {
+  const q = query.value.trim()
+  if (!q || searching.value) return
+  searching.value = true
+  try {
+    const found = await findParcels(q)
+    if (!found.length) {
+      results.value = null
+      return toast.show(`No parcel matches “${q}”`)
+    }
+    if (found.length === 1) return openParcel(found[0]!)
+    results.value = found
+  } catch (e) {
+    toast.show(errorMessage(e, 'Search failed. Try again.'))
+  } finally {
+    searching.value = false
+  }
+}
+
+function openParcel(p: ApiParcel) {
+  results.value = null
+  parcels.focus(p.id)
   router.push({ name: 'tax-map' })
-  toast.show(`Found ${match.pin ?? 'draft parcel'} · ${match.owner}`)
 }
 
 const queryClient = useQueryClient()
@@ -50,6 +74,7 @@ async function signOut() {
 
 function closeMenu(e: MouseEvent) {
   if (menuEl.value && !menuEl.value.contains(e.target as Node)) menuOpen.value = false
+  if (searchEl.value && !searchEl.value.contains(e.target as Node)) results.value = null
 }
 onMounted(() => document.addEventListener('click', closeMenu))
 onBeforeUnmount(() => document.removeEventListener('click', closeMenu))
@@ -69,13 +94,30 @@ onBeforeUnmount(() => document.removeEventListener('click', closeMenu))
         <b>eTaxMap</b><i>LUMIS</i>
         <div>{{ session.lguName }}<template v-if="session.lgu.office"> · {{ session.lgu.office }}</template></div>
       </div>
-      <form class="gsearch" role="search" @submit.prevent="search">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-4-4" />
-        </svg>
-        <input v-model="query" placeholder="Search PIN, owner, lot no." aria-label="Search parcels" />
-      </form>
+      <div ref="searchEl" class="gwrap">
+        <form class="gsearch" role="search" @submit.prevent="search">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-4-4" />
+          </svg>
+          <input
+            v-model="query"
+            type="search"
+            placeholder="Search PIN, owner, lot or title no."
+            aria-label="Search parcels"
+            :aria-busy="searching"
+            @keydown.esc="results = null"
+          />
+        </form>
+        <div v-if="results" class="results" role="listbox" aria-label="Matching parcels">
+          <div class="mute small rhead">{{ results.length === 10 ? 'First 10 matches' : `${results.length} matches` }} · choose one to open it on the map</div>
+          <button v-for="p in results" :key="p.id" type="button" role="option" @click="openParcel(p)">
+            <b class="mono">{{ p.pin ?? 'No PIN' }}</b>
+            <span>{{ p.owner?.name ?? 'No declared owner' }}</span>
+            <span class="mute small">{{ [p.barangay?.name, p.lot_no && `Lot ${p.lot_no}`, p.title_no, assessLabel(p.assessment_status)].filter(Boolean).join(' · ') }}</span>
+          </button>
+        </div>
+      </div>
       <div ref="menuEl" class="user">
         <button aria-haspopup="true" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
           <span class="av">{{ session.initials }}</span>
@@ -144,8 +186,15 @@ onBeforeUnmount(() => document.removeEventListener('click', closeMenu))
 .t b { font-size: 19px; color: var(--head); }
 .t i { font-style: normal; font-size: 11px; font-weight: 700; color: var(--gold); margin-left: 6px; letter-spacing: 0.08em; }
 .t div { font-size: 12px; color: var(--mute); }
+.gwrap { margin-left: auto; position: relative; width: min(380px, 100%); }
+.results {
+  position: absolute; top: 46px; left: 0; right: 0; z-index: 1100; background: var(--card);
+  border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px #0002; display: grid; max-height: 420px; overflow: auto;
+}
+.results .rhead { padding: 8px 12px; }
+.results button { display: grid; gap: 2px; text-align: left; border: 0; border-top: 1px solid var(--line); background: none; padding: 9px 12px; cursor: pointer; font-size: 13px; }
+.results button:hover, .results button:focus-visible { background: var(--blueBg); }
 .gsearch {
-  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -154,7 +203,6 @@ onBeforeUnmount(() => document.removeEventListener('click', closeMenu))
   border-radius: 6px;
   padding: 0 10px;
   height: 40px;
-  width: min(380px, 100%);
 }
 .gsearch input { border: 0; background: none; outline: none; flex: 1; font-size: 15px; }
 .user { position: relative; }

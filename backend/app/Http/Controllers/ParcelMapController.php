@@ -20,8 +20,12 @@ class ParcelMapController extends Controller
     /** Most parcels returned for one view; the client zooms in for more. */
     public const MAX_FEATURES = 10000;
 
+    /** From this zoom level up, shapes are sent as drawn, with no simplification. */
+    public const FULL_DETAIL_ZOOM = 19;
+
     /**
-     * bbox=minLng,minLat,maxLng,maxLat (WGS 84). Optional filters: barangay_id, classification.
+     * bbox=minLng,minLat,maxLng,maxLat (WGS 84). Optional: zoom (the map's zoom level, so shapes
+     * are simplified to what a screen at that zoom can show), barangay_id, classification.
      */
     public function __invoke(Request $request): Response
     {
@@ -30,7 +34,10 @@ class ParcelMapController extends Controller
             'bbox' => ['required', 'string'],
             'barangay_id' => ['nullable', 'integer'],
             'classification' => ['nullable', 'string', 'max:4'],
+            'zoom' => ['nullable', 'integer', 'min:0', 'max:24'],
         ]);
+        [$tolerance, $decimals] = self::detailFor(isset($data['zoom']) ? (int) $data['zoom'] : null);
+        $shape = $tolerance > 0 ? "ST_SimplifyPreserveTopology(p.geom, {$tolerance})" : 'p.geom';
         $bbox = $this->bbox($data['bbox']);
 
         /** @var User $user */
@@ -61,22 +68,18 @@ class ParcelMapController extends Controller
                        json_build_object(
                            'type', 'Feature',
                            'id', p.id,
-                           'geometry', ST_AsGeoJSON(p.geom, 7)::json,
+                           'geometry', ST_AsGeoJSON({$shape}, {$decimals})::json,
+                           -- Only what drawing and colouring need; the details panel loads the rest
+                           -- for one parcel. Each extra field costs seconds on a slow connection.
                            'properties', json_build_object(
+                               {$taxColumn}
                                'id', p.id,
                                'pin', p.pin,
-                               'barangay_id', p.barangay_id,
-                               'section', p.section,
-                               'lot_no', p.lot_no,
                                'classification', p.classification,
-                               'assessment_status', p.assessment_status,
-                               {$taxColumn}
-                               'owner', o.name,
-                               'area_sqm', p.area_sqm
+                               'assessment_status', p.assessment_status
                            )
                        ) as feature
                 from parcels p
-                left join owners o on o.id = p.owner_id
                 where ".implode(' and ', $where)."
                 order by p.id
                 limit {$limit}
@@ -85,6 +88,24 @@ class ParcelMapController extends Controller
         );
 
         return response((string) $json, 200, ['Content-Type' => 'application/geo+json']);
+    }
+
+    /**
+     * Simplification tolerance (degrees) and coordinate decimals for a zoom level: about half a
+     * screen pixel, so the simplified shape looks the same as the original at that zoom.
+     * Areas and saved shapes are never simplified; only what is sent to draw the map.
+     *
+     * @return array{0: float, 1: int}
+     */
+    public static function detailFor(?int $zoom): array
+    {
+        if ($zoom === null || $zoom >= self::FULL_DETAIL_ZOOM) {
+            return [0.0, 7];
+        }
+        $degreesPerPixel = 360 / (256 * 2 ** $zoom);
+        $decimals = max(5, min(7, (int) ceil(-log10($degreesPerPixel)) + 1));
+
+        return [round($degreesPerPixel / 2, 10), $decimals];
     }
 
     /** @return array{0: float, 1: float, 2: float, 3: float} */

@@ -17,22 +17,6 @@ export interface HistoryEntry {
   when: string
 }
 
-export interface Parcel {
-  id: number
-  pin: string | null
-  section: number
-  cls: ClassCode
-  ring: LatLng[]
-  owner: string
-  lot: string
-  assess: AssessStatus
-  tax: TaxStatus
-  titledArea: number | null
-  buildings: number
-  version: number
-  history: HistoryEntry[]
-}
-
 /** Barangay as listed on the dashboard and in LGU settings. */
 export interface Barangay {
   id: number
@@ -123,8 +107,4 @@ export function areaSqm(ring: LatLng[]): number {
     a += x1 * mLng * (y2 * mLat) - x2 * mLng * (y1 * mLat)
   }
   return Math.abs(a / 2)
-}
-
-export function centroid(ring: LatLng[]): LatLng {
-  return [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length]
 }

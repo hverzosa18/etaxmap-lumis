@@ -42,6 +42,12 @@ class ParcelPolicy
         return $this->updateGeometry($user, $parcel) && $parcel->assessment_status === 'draft';
     }
 
+    /** Giving a parcel a PIN, or changing it, is for those who assign PINs (not encoders). */
+    public function assignPin(User $user): bool
+    {
+        return $user->can(Permission::AssignPins->value);
+    }
+
     public function viewTaxStatus(User $user): bool
     {
         return $user->can(Permission::ViewTaxStatus->value);

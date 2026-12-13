@@ -32,6 +32,11 @@ class SaveParcelRequest extends FormRequest
         $user = $this->user();
         $parcel = $this->route('parcel');
 
+        // prepareForValidation has already formatted the PIN, so "13714..." equals "137-14-...".
+        $changesPin = $this->has('pin') && $this->input('pin') !== ($parcel instanceof Parcel ? $parcel->pin : null);
+        if ($changesPin && ! $user->can('assignPin', Parcel::class)) {
+            return false;
+        }
         if (! $parcel instanceof Parcel) {
             return $user->can('create', Parcel::class);
         }
