@@ -21,61 +21,18 @@ The plan lives in [`docs/development-plan.pdf`](docs/development-plan.pdf), the 
 
 ## Getting started
 
-You need **Docker Desktop** only. PHP, Composer, Node and Postgres all run in containers.
+You need **Docker Desktop** and git; everything else runs in containers. On Windows, keep the project **inside WSL2 (Ubuntu)**, not on `C:\`, or every request takes seconds.
 
-```powershell
-Copy-Item backend/.env.example backend/.env
-```
+**[docs/local-setup.md](docs/local-setup.md)** has the full walkthrough: one-time machine setup, first run, everyday commands, tests, and fixes for common problems, with which terminal each command runs in. In short, from the project folder in Ubuntu (or any macOS/Linux terminal):
 
-```powershell
+```bash
+cp backend/.env.example backend/.env
 docker compose up -d --build
-```
-
-```powershell
 docker compose exec app php artisan key:generate
+docker compose exec app php artisan migrate --seed
 ```
 
-```powershell
-docker compose exec app php artisan migrate
-```
-
-Then open:
-
-| URL | Service |
-|---|---|
-| http://localhost:5173 | Web app (Vite dev server, hot reload). Sign in with a seeded account (below). |
-| http://localhost:8088/api/health | API health: database, Redis, object storage |
-| http://localhost:8088/docs/api | OpenAPI docs (Scramble) |
-| http://localhost:8088/horizon | Queue dashboard (Horizon) |
-| http://localhost:8088/admin | Platform admin panel (Filament): super admins create and edit LGUs |
-| http://localhost:8025 | Outgoing mail (Mailpit) |
-| localhost:5433 | PostgreSQL (`etaxmap` / `etaxmap`) |
-
-Host ports can be changed in a root `.env` file (`FORWARD_DB_PORT`, `FORWARD_WEB_PORT`, `FORWARD_VITE_PORT`, `FORWARD_STORAGE_PORT`, `FORWARD_MAIL_PORT`).
-
-On macOS, Linux or WSL the `Makefile` wraps these: `make setup`, `make up`, `make test`, `make lint`.
-
-## Everyday commands
-
-```powershell
-docker compose exec app ./vendor/bin/pest
-```
-
-```powershell
-docker compose exec vite npx vitest run
-```
-
-```powershell
-docker compose exec app ./vendor/bin/pint
-```
-
-```powershell
-docker compose exec app php artisan migrate:fresh
-```
-
-```powershell
-docker compose down
-```
+Then open http://localhost:5173. The other addresses (admin panel, API docs, Horizon, Mailpit, database) are listed in the setup guide.
 
 ### Seeded accounts
 
