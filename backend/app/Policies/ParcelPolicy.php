@@ -44,6 +44,12 @@ class ParcelPolicy
         return $this->updateGeometry($user, $parcel);
     }
 
+    /** Retiring a parcel on its own, or undoing that, is for Assessors. */
+    public function retire(User $user, Parcel $parcel): bool
+    {
+        return $user->lgu_id === $parcel->lgu_id && $user->can(Permission::RetireParcels->value);
+    }
+
     public function delete(User $user, Parcel $parcel): bool
     {
         return $this->updateGeometry($user, $parcel) && $parcel->assessment_status === 'draft';

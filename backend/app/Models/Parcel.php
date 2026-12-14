@@ -26,6 +26,8 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property string|null $classification
  * @property string|null $source_ref
  * @property Carbon|null $retired_at
+ * @property string|null $retired_reason why it was retired on its own (null after a split or merge)
+ * @property int|null $retired_by
  */
 class Parcel extends Model implements Auditable
 {
@@ -95,6 +97,12 @@ class Parcel extends Model implements Auditable
     public function scopeActive(Builder $query): void
     {
         $query->whereNull($query->qualifyColumn('retired_at'));
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function retiredBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'retired_by');
     }
 
     public function isRetired(): bool

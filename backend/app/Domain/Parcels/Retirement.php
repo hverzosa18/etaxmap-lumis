@@ -12,7 +12,7 @@ final class Retirement
     public static function check(Parcel $parcel, int $version): void
     {
         if ($parcel->isRetired()) {
-            abort(422, Retirement::name($parcel).' was already replaced by a split or merge.');
+            abort(422, Retirement::name($parcel).' is retired.');
         }
         if ($parcel->version !== $version) {
             abort(409, 'Someone else changed '.Retirement::name($parcel).' since you opened it. Reload it, then try again.');

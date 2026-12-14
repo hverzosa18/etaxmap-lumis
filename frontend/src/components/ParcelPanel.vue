@@ -1,19 +1,21 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useQuery } from '@tanstack/vue-query'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { RouterLink } from 'vue-router'
 import StatusBadge from '@/components/StatusBadge.vue'
 import ParcelInfo from '@/components/parcel/ParcelInfo.vue'
 import ParcelEditForm from '@/components/parcel/ParcelEditForm.vue'
 import ParcelHistory from '@/components/parcel/ParcelHistory.vue'
 import PlannedTab from '@/components/parcel/PlannedTab.vue'
+import RetireParcelForm from '@/components/parcel/RetireParcelForm.vue'
 import { CLASSIFICATIONS, NOT_CLASSIFIED } from '@/data/reference'
 import { errorMessage } from '@/lib/api'
-import { assessLabel, fetchParcel, taxLabel, type ApiParcel } from '@/lib/parcels'
+import { assessLabel, fetchParcel, overlapsFrom, restoreParcel, taxLabel, type ApiParcel } from '@/lib/parcels'
 import { assessTone, taxTone } from '@/lib/status'
 import { useLgu } from '@/composables/useLgu'
 import { useParcelStore } from '@/stores/parcels'
 import { useSessionStore } from '@/stores/session'
+import { useToastStore } from '@/stores/toast'
 
 /** The right-hand panel of the tax map: the selected parcel (plan Days 22–23). */
 const props = defineProps<{ parcelId: number | null }>()
@@ -41,9 +43,11 @@ const PLANNED: Record<Exclude<Tab, 'Info' | 'History'>, string> = {
 }
 const tab = ref<Tab>('Info')
 const editing = ref(false)
+const retiring = ref(false)
 watch(id, () => {
   tab.value = 'Info'
   editing.value = false
+  retiring.value = false
 })
 
 const className = computed(() => {
@@ -61,6 +65,47 @@ const date = (iso: string) => new Date(iso).toLocaleDateString(undefined, { date
 function onSaved(p: ApiParcel) {
   editing.value = false
   emit('saved', p)
+}
+
+// Retiring a parcel on its own, and undoing it (Assessors).
+const toast = useToastStore()
+const queryClient = useQueryClient()
+/** Retired on its own, not replaced by a split or merge. */
+const retiredAlone = computed(() => retired.value && !parcel.value?.children?.length)
+const canRetire = computed(() => session.can('parcels.retire') && !retired.value)
+const canRestore = computed(() => session.can('parcels.retire') && retiredAlone.value)
+const restoring = ref(false)
+
+async function afterChange(p: ApiParcel) {
+  queryClient.setQueryData(['parcel', p.id], p)
+  await queryClient.invalidateQueries({ queryKey: ['pins', 'retired'] })
+  emit('saved', p)
+}
+
+function onRetired(p: ApiParcel) {
+  retiring.value = false
+  afterChange(p)
+}
+
+async function restore() {
+  const p = parcel.value
+  if (!p || !window.confirm(`Restore ${p.pin ?? 'this parcel'}? It goes back on the map and can be edited again.`)) return
+  restoring.value = true
+  try {
+    let restored: ApiParcel
+    try {
+      restored = await restoreParcel(p.id, p.version)
+    } catch (e) {
+      if (!overlapsFrom(e) || !window.confirm(`${errorMessage(e)}\n\nRestore it anyway?`)) throw e
+      restored = await restoreParcel(p.id, p.version, true)
+    }
+    toast.show(`${restored.pin ?? 'Parcel'} restored`)
+    await afterChange(restored)
+  } catch (e) {
+    if (!overlapsFrom(e)) toast.show(errorMessage(e, 'The parcel could not be restored.'))
+  } finally {
+    restoring.value = false
+  }
 }
 </script>
 
@@ -87,7 +132,11 @@ function onSaved(p: ApiParcel) {
           <StatusBadge v-if="parcel.warnings.length" tone="warn">Check area</StatusBadge>
           <StatusBadge v-if="retired" tone="bad">Retired</StatusBadge>
         </div>
-        <div v-if="retired" class="lineage retired" role="note">
+        <div v-if="retiredAlone" class="lineage retired" role="note">
+          Retired on {{ date(parcel.retired_at!) }}<template v-if="parcel.retired_by"> by {{ parcel.retired_by }}</template>: {{ parcel.retired_reason ?? 'no reason given' }}.
+          Kept for the record with its PIN; it cannot be edited.
+        </div>
+        <div v-else-if="retired" class="lineage retired" role="note">
           Replaced on {{ date(parcel.retired_at!) }} by a {{ kindLabel(parcel.children?.[0]?.kind ?? null) }}. Kept for the record; it cannot be edited.
           <span v-if="parcel.children?.length" class="links">
             New:
@@ -101,6 +150,7 @@ function onSaved(p: ApiParcel) {
       </div>
 
       <ParcelEditForm v-if="editing" :parcel="parcel" @saved="onSaved" @cancel="editing = false" />
+      <RetireParcelForm v-else-if="retiring" :parcel="parcel" @retired="onRetired" @cancel="retiring = false" />
       <template v-else>
         <div class="ptabs scroll" role="tablist">
           <button v-for="t in TABS" :key="t" role="tab" :aria-selected="t === tab" :class="{ on: t === tab }" @click="tab = t">{{ t }}</button>
@@ -115,6 +165,8 @@ function onSaved(p: ApiParcel) {
         <div class="pfoot">
           <RouterLink v-if="!parcel.pin && canAssign" class="btn g" to="/pin-assignment">Assign PIN</RouterLink>
           <button v-if="canEdit" class="btn p" @click="editing = true">Edit parcel</button>
+          <button v-if="canRetire" class="btn danger" @click="retiring = true">Retire</button>
+          <button v-if="canRestore" class="btn" :disabled="restoring" @click="restore">{{ restoring ? 'Restoring…' : 'Restore parcel' }}</button>
           <span v-else-if="retired" class="mute small">Retired parcels are read-only.</span>
           <span v-else class="mute small">You can view this parcel. Editing needs the Encoder, Tax Mapper or Assessor role.</span>
         </div>
@@ -124,6 +176,7 @@ function onSaved(p: ApiParcel) {
 </template>
 
 <style scoped>
+.danger { color: #B42318; border-color: #FDA29B; }
 .rp { background: var(--card); overflow: auto; border-left: 1px solid var(--line); display: flex; flex-direction: column; }
 .ph { padding: 18px 20px 12px; display: grid; gap: 8px; border-bottom: 1px solid var(--line); }
 .row { display: flex; align-items: center; }

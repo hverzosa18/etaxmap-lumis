@@ -108,7 +108,7 @@ class PinController extends Controller
         ]]);
     }
 
-    /** PINs of parcels retired by a split or merge, with what replaced them. */
+    /** PINs of retired parcels: replaced by a split or merge (with what replaced them), or retired on their own (with why). */
     public function retired(Request $request): JsonResponse
     {
         Gate::authorize('viewAny', Parcel::class);
@@ -129,7 +129,8 @@ class PinController extends Controller
                 'section' => $p->section,
                 'area_sqm' => $p->area_sqm,
                 'retired_at' => $p->retired_at?->toIso8601String(),
-                'kind' => $p->children->first()?->getRelationValue('pivot')?->getAttribute('kind'),
+                'kind' => $p->children->first()?->getRelationValue('pivot')?->getAttribute('kind') ?? 'retired',
+                'reason' => $p->retired_reason,
                 'children' => $p->children->map(fn (Parcel $c) => ['id' => $c->id, 'pin' => $c->pin])->values(),
             ])->values(),
             'meta' => ['next_cursor' => $page->nextCursor()?->encode()],
@@ -159,7 +160,7 @@ class PinController extends Controller
     {
         Gate::authorize('view', $parcel);
         Gate::authorize('assignPin', Parcel::class);
-        abort_if($parcel->isRetired(), 422, Retirement::name($parcel).' was replaced by a split or merge; its PIN stays retired.');
+        abort_if($parcel->isRetired(), 422, Retirement::name($parcel).' is retired; its PIN stays retired.');
         /** @var User $user */
         $user = $request->user();
         $data = $request->validate(['pin' => ['required', 'string', 'max:40'], 'reason' => ['required', 'string', 'min:5', 'max:500']],

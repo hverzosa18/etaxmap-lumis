@@ -57,6 +57,9 @@ class ParcelResource extends JsonResource
             'source_ref' => $this->source_ref,
             // Replaced by a split or merge (plan Days 36-37): kept, with its PIN, but read-only.
             'retired_at' => $this->retired_at?->toIso8601String(),
+            // Retired on its own (not by a split or merge): why and by whom.
+            'retired_reason' => $this->retired_reason,
+            'retired_by' => $this->whenLoaded('retiredBy', fn () => $this->retiredBy?->name),
             // Where it came from and what replaced it.
             'parents' => $this->whenLoaded('parents', fn () => $this->parents->map(fn (Parcel $p) => ['id' => $p->id, 'pin' => $p->pin, 'kind' => $p->getRelationValue('pivot')?->getAttribute('kind')])->values()),
             'children' => $this->whenLoaded('children', fn () => $this->children->map(fn (Parcel $p) => ['id' => $p->id, 'pin' => $p->pin, 'kind' => $p->getRelationValue('pivot')?->getAttribute('kind')])->values()),

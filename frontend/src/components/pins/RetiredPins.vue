@@ -62,10 +62,12 @@ function open(id: number) {
           <td>{{ r.barangay.name }}</td>
           <td>{{ r.section ?? '—' }}</td>
           <td class="num">{{ m2(r.area_sqm) }}</td>
-          <td>{{ date(r.retired_at) }} · {{ r.kind === 'merge' ? 'merged' : 'split' }}</td>
+          <td>{{ date(r.retired_at) }} · {{ r.kind === 'merge' ? 'merged' : r.kind === 'retired' ? 'retired' : 'split' }}</td>
           <td>
             <div class="acts" style="justify-content: flex-start">
               <button v-for="c in r.children" :key="c.id" class="btn sm mono" @click="open(c.id)">{{ c.pin ?? `New parcel #${c.id}` }}</button>
+              <span v-if="r.kind === 'retired'" class="small">{{ r.reason ?? 'No reason given' }}</span>
+              <button v-if="r.kind === 'retired'" class="btn sm" @click="open(r.id)">Open</button>
             </div>
           </td>
         </tr>

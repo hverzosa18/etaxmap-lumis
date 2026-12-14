@@ -19,6 +19,7 @@ enum Permission: string
     case RunImports = 'imports.run';
     case AssignPins = 'pins.assign';
     case ApprovePinOverrides = 'pins.override.approve';
+    case RetireParcels = 'parcels.retire';
     case PrepareFaas = 'faas.prepare';
     case ApproveFaas = 'faas.approve';
     case ViewTaxStatus = 'tax.view';
@@ -46,6 +47,8 @@ enum Permission: string
             self::RunImports->value => [Role::SystemAdmin, Role::TaxMapper],
             self::AssignPins->value => [Role::Assessor, Role::TaxMapper],
             self::ApprovePinOverrides->value => [Role::Assessor],
+            // Taking a parcel off the map on its own, e.g. a duplicate (it keeps its record and PIN).
+            self::RetireParcels->value => [Role::Assessor],
             self::PrepareFaas->value => [Role::Assessor, Role::Appraiser],
             self::ApproveFaas->value => [Role::Assessor],
             self::ViewTaxStatus->value => [Role::Assessor, Role::Treasurer],

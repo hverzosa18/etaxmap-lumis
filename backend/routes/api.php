@@ -16,6 +16,7 @@ use App\Http\Controllers\ParcelExportController;
 use App\Http\Controllers\ParcelHistoryController;
 use App\Http\Controllers\ParcelImportController;
 use App\Http\Controllers\ParcelMapController;
+use App\Http\Controllers\ParcelRetireController;
 use App\Http\Controllers\ParcelShapeController;
 use App\Http\Controllers\ParcelSplitMergeController;
 use App\Http\Controllers\ParcelTileController;
@@ -78,6 +79,9 @@ Route::middleware(['auth:sanctum', ResolveLgu::class])->group(function () {
     Route::get('/parcels/{parcel}/history', ParcelHistoryController::class)->whereNumber('parcel')->name('parcels.history');
     Route::patch('/parcels/{parcel}', [ParcelController::class, 'update'])->whereNumber('parcel')->name('parcels.update');
     Route::delete('/parcels/{parcel}', [ParcelController::class, 'destroy'])->whereNumber('parcel')->name('parcels.destroy');
+    // Retiring a parcel on its own, and undoing it (Assessors).
+    Route::post('/parcels/{parcel}/retire', [ParcelRetireController::class, 'retire'])->whereNumber('parcel')->name('parcels.retire');
+    Route::post('/parcels/{parcel}/restore', [ParcelRetireController::class, 'restore'])->whereNumber('parcel')->name('parcels.restore');
 
     // Split and merge (plan Days 36-37).
     Route::post('/parcels/merge', [ParcelSplitMergeController::class, 'merge'])->name('parcels.merge');

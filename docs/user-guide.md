@@ -202,6 +202,13 @@ Every save is recorded with your name and the time. To change a parcel's shape, 
 
 **Retired parcels.** A parcel replaced by a split or merge stays on record with its PIN, marked **Retired**, with links to the parcels that replaced it. It is read-only and no longer on the map. Parcels made by a split or merge link back to where they came from.
 
+**Retiring a parcel on its own.** A parcel that should not be on the map, such as a duplicate, one recorded in error or land taken by a road, is retired, not deleted. Only Assessors can do this.
+
+1. Select the parcel and choose **Retire** at the bottom of the panel.
+2. Give the reason (pick one of the suggestions or type your own) and select **Retire parcel**.
+
+The parcel leaves the map but keeps its record, history and PIN, and the PIN is never given out again. The panel shows when, by whom and why it was retired, and the change is in the audit log. To undo it, open the parcel from **PIN Assignment → Retired PINs** and choose **Restore parcel**. If other parcels have been drawn over its shape since, you are asked to confirm first. Parcels replaced by a split or merge cannot be restored this way. Only draft parcels (no PIN yet) can be deleted outright, with **Delete parcel** under **Edit shape**.
+
 ### Printing the map
 
 **Print** (top right of the map) makes a PDF map sheet of the area on screen:
@@ -315,7 +322,7 @@ Gives parcels their Property Index Number (PIN). Tax Mappers and Assessors use i
 
 **Requests** lists PINs typed by hand. Assessors **Approve** (which sets the PIN) or **Reject** them, with a note; a rejection needs one so the requester knows what to fix. The tab shows how many are waiting.
 
-**Retired PINs** lists parcels replaced by a split or merge, with the parcels that replaced them. Select one of those to open it on the map.
+**Retired PINs** lists parcels replaced by a split or merge, with the parcels that replaced them, and parcels retired on their own, with the reason. Select a parcel to open it on the map.
 
 **Sections** lists the tax map sections (index map divisions) of each barangay, with how many parcels each has and how many still lack a PIN.
 

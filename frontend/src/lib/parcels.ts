@@ -48,8 +48,11 @@ export interface ApiParcel {
   remarks: string | null
   version: number
   updated_at: string | null
-  /** Replaced by a split or merge: kept with its PIN, read-only (plan Days 36-37). */
+  /** Retired, by a split or merge or on its own: kept with its PIN, read-only (plan Days 36-37). */
   retired_at?: string | null
+  /** Why it was retired on its own, and by whom (null after a split or merge). */
+  retired_reason?: string | null
+  retired_by?: string | null
   /** Where it came from, and what replaced it. */
   parents?: LinkedParcel[]
   children?: LinkedParcel[]
@@ -152,6 +155,16 @@ export interface NewParcel extends ShapeChange {
 export async function createParcel(parcel: NewParcel): Promise<ApiParcel> {
   const { data } = await api.post<{ data: ApiParcel }>('/parcels', parcel)
   return data.data
+}
+
+/** Takes a parcel off the map on its own (Assessors): it keeps its record and its PIN. */
+export async function retireParcel(id: number, version: number, reason: string): Promise<ApiParcel> {
+  return (await api.post<{ data: ApiParcel }>(`/parcels/${id}/retire`, { version, reason })).data.data
+}
+
+/** Undoes a retirement; refused with the overlaps when parcels were drawn over it meanwhile, unless accepted. */
+export async function restoreParcel(id: number, version: number, acceptOverlaps = false): Promise<ApiParcel> {
+  return (await api.post<{ data: ApiParcel }>(`/parcels/${id}/restore`, { version, accept_overlaps: acceptOverlaps })).data.data
 }
 
 export async function deleteParcel(id: number): Promise<void> {
@@ -371,7 +384,9 @@ export interface RetiredPin {
   section: number | null
   area_sqm: number | null
   retired_at: string | null
-  kind: 'split' | 'merge' | null
+  /** 'retired': retired on its own, with a reason. */
+  kind: 'split' | 'merge' | 'retired' | null
+  reason: string | null
   children: Array<{ id: number; pin: string | null }>
 }
 
