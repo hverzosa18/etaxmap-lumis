@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\BarangayBoundaryController;
 use App\Http\Controllers\BarangayController;
 use App\Http\Controllers\BoundaryImportController;
+use App\Http\Controllers\BuildingController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\Lgu\LguController;
 use App\Http\Controllers\Lgu\UserController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\ParcelRetireController;
 use App\Http\Controllers\ParcelShapeController;
 use App\Http\Controllers\ParcelSplitMergeController;
 use App\Http\Controllers\ParcelTileController;
+use App\Http\Controllers\PhotoController;
 use App\Http\Controllers\PinController;
 use App\Http\Controllers\SectionController;
 use App\Http\Middleware\ResolveLgu;
@@ -79,6 +81,23 @@ Route::middleware(['auth:sanctum', ResolveLgu::class])->group(function () {
     Route::get('/parcels/{parcel}/history', ParcelHistoryController::class)->whereNumber('parcel')->name('parcels.history');
     Route::patch('/parcels/{parcel}', [ParcelController::class, 'update'])->whereNumber('parcel')->name('parcels.update');
     Route::delete('/parcels/{parcel}', [ParcelController::class, 'destroy'])->whereNumber('parcel')->name('parcels.destroy');
+    // Buildings (plan Days 56-58).
+    Route::get('/buildings/map', [BuildingController::class, 'map'])->name('buildings.map');
+    Route::get('/buildings/options', [BuildingController::class, 'options'])->name('buildings.options');
+    Route::get('/parcels/{parcel}/buildings', [BuildingController::class, 'index'])->whereNumber('parcel')->name('parcels.buildings.index');
+    Route::post('/parcels/{parcel}/buildings', [BuildingController::class, 'store'])->whereNumber('parcel')->name('parcels.buildings.store');
+    Route::get('/buildings/{building}', [BuildingController::class, 'show'])->whereNumber('building')->name('buildings.show');
+    Route::patch('/buildings/{building}', [BuildingController::class, 'update'])->whereNumber('building')->name('buildings.update');
+    Route::delete('/buildings/{building}', [BuildingController::class, 'destroy'])->whereNumber('building')->name('buildings.destroy');
+    // Photos of buildings and parcels (plan Days 59-60).
+    Route::get('/photos/map', [PhotoController::class, 'map'])->name('photos.map');
+    Route::get('/buildings/{building}/photos', [PhotoController::class, 'buildingIndex'])->whereNumber('building')->name('buildings.photos.index');
+    Route::post('/buildings/{building}/photos', [PhotoController::class, 'buildingStore'])->whereNumber('building')->name('buildings.photos.store');
+    Route::get('/parcels/{parcel}/photos', [PhotoController::class, 'parcelIndex'])->whereNumber('parcel')->name('parcels.photos.index');
+    Route::post('/parcels/{parcel}/photos', [PhotoController::class, 'parcelStore'])->whereNumber('parcel')->name('parcels.photos.store');
+    Route::get('/photos/{photo}/file', [PhotoController::class, 'file'])->whereNumber('photo')->name('photos.file');
+    Route::patch('/photos/{photo}', [PhotoController::class, 'update'])->whereNumber('photo')->name('photos.update');
+    Route::delete('/photos/{photo}', [PhotoController::class, 'destroy'])->whereNumber('photo')->name('photos.destroy');
     // Retiring a parcel on its own, and undoing it (Assessors).
     Route::post('/parcels/{parcel}/retire', [ParcelRetireController::class, 'retire'])->whereNumber('parcel')->name('parcels.retire');
     Route::post('/parcels/{parcel}/restore', [ParcelRetireController::class, 'restore'])->whereNumber('parcel')->name('parcels.restore');

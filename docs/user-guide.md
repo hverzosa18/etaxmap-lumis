@@ -161,7 +161,9 @@ Tick or untick a layer to show or hide it.
 - **Barangay boundary** shows each barangay's outline, with its name. On your first visit the map opens framed on your barangays.
 - While some outlines are only traced from parcels, a note under the layers says so. Traced outlines follow the parcels, not the legal boundary; uploading the official file replaces them.
 - **Tax map sections** shows the index map divisions inside each barangay, labelled S01, S02… when you zoom in. Outlines traced from parcels are dotted (provisional); outlines drawn by hand are dashed.
-- **Buildings** and **Businesses** come in later phases.
+- **Buildings** shows building footprints and points, coloured by type (residential brown, commercial orange, and so on), from street level (zoom 16 or closer); further out it says *Zoom in*. Point at a building to see its name and floors; click it to open its parcel on the **Buildings** tab.
+- **Photos** shows a blue dot where each photo with a GPS position was taken, from zoom 16. Point at a dot to see the photo; click it to open the parcel or building it belongs to.
+- **Businesses** come in a later phase.
 
 **Base map:** choose **Street** (OpenStreetMap), **Satellite** or **None**. Satellite is available once the imagery provider is configured; until then the button is greyed out.
 
@@ -181,9 +183,10 @@ Select a parcel on the map to open its details on the right:
 
 | Tab | Contents |
 |---|---|
-| **Info** | Barangay, section, lot and block, survey and title numbers, declared owner, classification, titled area, mapped area and how far they differ, remarks, version and when it last changed |
+| **Info** | Barangay, section, lot and block, survey and title numbers, declared owner, classification, titled area, mapped area and how far they differ, remarks, version and when it last changed, and the parcel's photos |
+| **Buildings** | The buildings on the parcel, with their photos (see *Buildings and photos* below) |
 | **History** | Every change to the parcel, newest first: who made it, when, and each field's old and new value (owners and barangays by name). **Show older changes** goes further back. Changes to tax status appear only for Assessors and the Treasurer. |
-| **Buildings, Machinery, Businesses, Documents** | What is on the parcel (**Coming** in Phase 3) |
+| **Machinery, Businesses, Documents** | What is on the parcel (**Coming** in Phase 3) |
 | **FAAS/TD** | Valuation and Tax Declaration (**Coming**, computed from your approved SMV schedule) |
 
 The mapped area is computed by the system from the parcel's shape. When it differs from the titled area by more than your LGU's tolerance (10% unless your System Admin changes it under **LGU Settings → Tax rates**), the parcel shows **Check area** and the Info tab explains the difference.
@@ -208,6 +211,18 @@ Every save is recorded with your name and the time. To change a parcel's shape, 
 2. Give the reason (pick one of the suggestions or type your own) and select **Retire parcel**.
 
 The parcel leaves the map but keeps its record, history and PIN, and the PIN is never given out again. The panel shows when, by whom and why it was retired, and the change is in the audit log. To undo it, open the parcel from **PIN Assignment → Retired PINs** and choose **Restore parcel**. If other parcels have been drawn over its shape since, you are asked to confirm first. Parcels replaced by a split or merge cannot be restored this way. Only draft parcels (no PIN yet) can be deleted outright, with **Delete parcel** under **Edit shape**.
+
+### Buildings and photos
+
+The **Buildings** tab lists the parcel's buildings: name and type, floors, floor area, year built, structure and condition, and its footprint area. Encoders, Tax Mappers, Appraisers and Assessors can add and change them; everyone else can see them.
+
+1. Choose **Add building**, pick its type and fill in what you know. Only the type is required. Select **Add building**.
+2. Put it on the map with **Draw footprint** (click its corners; they snap to the parcel's edges; click the first corner to finish) or **Place point** (one click where it stands), then **Save**. A building can be either, not both. **Remove from map** keeps the building but takes away its shape.
+3. If a footprint goes past the parcel's edge by more than 1 m², or a point is outside the parcel, the building shows a yellow warning. It is still saved: check whether the building or the parcel is drawn wrong.
+
+**Edit** changes the details; **Remove** deletes the building and its photos. When a parcel is split or merged, its buildings move to the new parcel each one stands on. A draft parcel with buildings cannot be deleted until they are removed.
+
+**Photos.** **Photos** under a building, or **Parcel photos** on the Info tab, shows the thumbnails. **Add photos** takes several JPEG, PNG or WebP photos at once, up to 20 MB each and 50 per building or parcel. Each is turned upright, scaled down to at most 2560 pixels, and given a thumbnail; it shows *Processing…* for a few seconds. When the camera recorded when and where it was taken, the photo keeps that time and position (photos with a GPS position have a small blue dot), and **Show where taken** flies the map there. The stored copy has no camera data of its own. Select a thumbnail to see it larger, add a caption, step through with the arrow keys, or **Remove** it. Retired parcels and their buildings take no new photos.
 
 ### Printing the map
 

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Parcels;
 
+use App\Domain\Buildings\BuildingShapes;
 use App\Models\Parcel;
 use Illuminate\Support\Facades\DB;
 
@@ -28,6 +29,8 @@ final class Retirement
      */
     public static function retire(array $parents, array $children, string $kind, ?int $userId): void
     {
+        // Their buildings move to the new parcels (plan Day 56).
+        BuildingShapes::follow(array_map(fn (Parcel $p) => $p->id, $parents), array_map(fn (Parcel $c) => $c->id, $children));
         foreach ($parents as $parent) {
             $parent->retired_at = now();
             $parent->save();

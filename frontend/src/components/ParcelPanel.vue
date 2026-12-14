@@ -7,12 +7,15 @@ import ParcelInfo from '@/components/parcel/ParcelInfo.vue'
 import ParcelEditForm from '@/components/parcel/ParcelEditForm.vue'
 import ParcelHistory from '@/components/parcel/ParcelHistory.vue'
 import PlannedTab from '@/components/parcel/PlannedTab.vue'
+import BuildingsTab from '@/components/parcel/BuildingsTab.vue'
+import PhotoGallery from '@/components/parcel/PhotoGallery.vue'
 import RetireParcelForm from '@/components/parcel/RetireParcelForm.vue'
 import { CLASSIFICATIONS, NOT_CLASSIFIED } from '@/data/reference'
 import { errorMessage } from '@/lib/api'
 import { assessLabel, fetchParcel, overlapsFrom, restoreParcel, taxLabel, type ApiParcel } from '@/lib/parcels'
 import { assessTone, taxTone } from '@/lib/status'
 import { useLgu } from '@/composables/useLgu'
+import { useBuildingStore } from '@/stores/buildings'
 import { useParcelStore } from '@/stores/parcels'
 import { useSessionStore } from '@/stores/session'
 import { useToastStore } from '@/stores/toast'
@@ -34,18 +37,28 @@ const parcel = computed(() => (id.value === null ? null : (query.data.value ?? n
 
 const TABS = ['Info', 'Buildings', 'Machinery', 'Businesses', 'History', 'FAAS/TD', 'Documents'] as const
 type Tab = (typeof TABS)[number]
-const PLANNED: Record<Exclude<Tab, 'Info' | 'History'>, string> = {
-  Buildings: 'Buildings arrive in Phase 3 (plan Days 56–58).',
-  Machinery: 'Machinery arrives in Phase 3 (plan Day 60).',
+const PLANNED: Record<Exclude<Tab, 'Info' | 'History' | 'Buildings'>, string> = {
+  Machinery: 'Machinery arrives in Phase 3 (plan Days 61–63).',
   Businesses: 'Businesses and the BPLS import arrive in Phase 3 (plan Days 66–68).',
   'FAAS/TD': 'FAAS and Tax Declarations arrive in Phase 5, computed from your approved SMV schedule.',
   Documents: 'Document uploads arrive in Phase 3 (plan Day 71).',
 }
-const tab = ref<Tab>('Info')
+const buildingStore = useBuildingStore()
+// A building clicked on the map opens its parcel on the Buildings tab.
+const firstTab = (): Tab => (id.value !== null && buildingStore.openTabFor === id.value ? 'Buildings' : 'Info')
+const tab = ref<Tab>(firstTab())
 const editing = ref(false)
 const retiring = ref(false)
+watch(
+  () => buildingStore.opened,
+  () => {
+    if (buildingStore.openTabFor !== id.value || editing.value || retiring.value) return
+    tab.value = 'Buildings'
+  },
+)
 watch(id, () => {
-  tab.value = 'Info'
+  if (buildingStore.openTabFor !== id.value) buildingStore.highlightId = null
+  tab.value = firstTab()
   editing.value = false
   retiring.value = false
 })
@@ -157,8 +170,12 @@ async function restore() {
         </div>
 
         <div class="pbody" role="tabpanel">
-          <ParcelInfo v-if="tab === 'Info'" :parcel="parcel" :class-name="className" />
+          <template v-if="tab === 'Info'">
+            <ParcelInfo :parcel="parcel" :class-name="className" />
+            <PhotoGallery class="pphotos" of="parcel" :of-id="parcel.id" :can-edit="canEdit" title="Parcel photos" @show-on-map="buildingStore.photoAt = $event" />
+          </template>
           <ParcelHistory v-else-if="tab === 'History'" :parcel-id="parcel.id" />
+          <BuildingsTab v-else-if="tab === 'Buildings'" :parcel-id="parcel.id" :retired="retired" />
           <PlannedTab v-else :title="tab" :when="PLANNED[tab]" />
         </div>
 
@@ -176,6 +193,7 @@ async function restore() {
 </template>
 
 <style scoped>
+.pphotos { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .danger { color: #B42318; border-color: #FDA29B; }
 .rp { background: var(--card); overflow: auto; border-left: 1px solid var(--line); display: flex; flex-direction: column; }
 .ph { padding: 18px 20px 12px; display: grid; gap: 8px; border-bottom: 1px solid var(--line); }

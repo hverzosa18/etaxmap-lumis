@@ -4,12 +4,14 @@ use App\Enums\Role;
 use App\Http\Middleware\ResolveLgu;
 use App\Models\Barangay;
 use App\Models\BoundaryImport;
+use App\Models\Building;
 use App\Models\Lgu;
 use App\Models\MapScan;
 use App\Models\Owner;
 use App\Models\Parcel;
 use App\Models\ParcelExport;
 use App\Models\ParcelImport;
+use App\Models\Photo;
 use App\Models\PinRequest;
 use App\Models\Section;
 use App\Models\User;
@@ -136,6 +138,13 @@ function foreignRecord(string $parameter, Lgu $a): int|string|null
         'parcelImport' => ParcelImport::withoutGlobalScopes()->firstOrCreate(
             ['lgu_id' => $a->id, 'path' => 'lgus/test/imports/a.geojson'],
             ['kind' => 'parcels', 'format' => 'geojson', 'original_name' => 'a.geojson', 'status' => 'validated'],
+        )->id,
+        'building' => Building::withoutGlobalScopes()->firstOrCreate(
+            ['lgu_id' => $a->id, 'parcel_id' => foreignParcel($a)->id, 'kind' => 'residential'],
+        )->id,
+        'photo' => Photo::withoutGlobalScopes()->firstOrCreate(
+            ['lgu_id' => $a->id, 'photoable_type' => 'parcel', 'photoable_id' => foreignParcel($a)->id],
+            ['path' => 'lgus/test/photos/a.jpg', 'original_name' => 'a.jpg', 'mime' => 'image/jpeg', 'size' => 1, 'status' => 'ready'],
         )->id,
         // Tile coordinates of a scan's tile: not records, any number does.
         'z', 'x', 'y' => 18,

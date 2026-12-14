@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use OwenIt\Auditing\Contracts\Auditable;
@@ -103,6 +104,12 @@ class Parcel extends Model implements Auditable
     public function retiredBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'retired_by');
+    }
+
+    /** @return HasMany<Building, $this> */
+    public function buildings(): HasMany
+    {
+        return $this->hasMany(Building::class);
     }
 
     public function isRetired(): bool

@@ -7,6 +7,7 @@ use App\Domain\Parcels\ParcelListQuery;
 use App\Http\Requests\SaveParcelRequest;
 use App\Http\Resources\ParcelResource;
 use App\Models\Parcel;
+use App\Models\Photo;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -93,6 +94,9 @@ class ParcelController extends Controller
     public function destroy(Parcel $parcel): JsonResponse
     {
         Gate::authorize('delete', $parcel);
+        $buildings = $parcel->buildings()->count();
+        abort_if($buildings > 0, 422, "This parcel has {$buildings} ".($buildings === 1 ? 'building' : 'buildings').'. Remove them first.');
+        PhotoController::remove(Photo::where('photoable_type', 'parcel')->where('photoable_id', $parcel->id)->get()->all());
         $parcel->delete();
 
         return response()->json(null, 204);

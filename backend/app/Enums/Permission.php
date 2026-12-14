@@ -20,6 +20,7 @@ enum Permission: string
     case AssignPins = 'pins.assign';
     case ApprovePinOverrides = 'pins.override.approve';
     case RetireParcels = 'parcels.retire';
+    case EditBuildings = 'buildings.edit';
     case PrepareFaas = 'faas.prepare';
     case ApproveFaas = 'faas.approve';
     case ViewTaxStatus = 'tax.view';
@@ -49,6 +50,8 @@ enum Permission: string
             self::ApprovePinOverrides->value => [Role::Assessor],
             // Taking a parcel off the map on its own, e.g. a duplicate (it keeps its record and PIN).
             self::RetireParcels->value => [Role::Assessor],
+            // Buildings and their photos (plan Days 56-60).
+            self::EditBuildings->value => [Role::Assessor, Role::Appraiser, Role::TaxMapper, Role::Encoder],
             self::PrepareFaas->value => [Role::Assessor, Role::Appraiser],
             self::ApproveFaas->value => [Role::Assessor],
             self::ViewTaxStatus->value => [Role::Assessor, Role::Treasurer],

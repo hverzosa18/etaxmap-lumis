@@ -20,6 +20,10 @@ import SplitCard from '@/components/map/SplitCard.vue'
 import MergeCard from '@/components/map/MergeCard.vue'
 import SectionCard from '@/components/map/SectionCard.vue'
 import BarangayOutlineCard from '@/components/map/BarangayOutlineCard.vue'
+import BuildingShapeCard from '@/components/map/BuildingShapeCard.vue'
+import { useBuildingLayer } from '@/composables/useBuildingLayer'
+import { usePhotoLayer } from '@/composables/usePhotoLayer'
+import { useBuildingStore } from '@/stores/buildings'
 import PrintDialog from '@/components/map/PrintDialog.vue'
 import { CLASSIFICATIONS, DEFAULT_MAP_COLORS, DEFAULT_MAP_VIEW, NOT_CLASSIFIED, UNCLASSIFIED_COLOR, type ColorBy } from '@/data/reference'
 import { useParcelStore } from '@/stores/parcels'
@@ -35,16 +39,17 @@ const viewport = useViewportParcels(250, () => lowBandwidth.value)
 const features = computed(() => viewport.data.value?.features ?? [])
 
 // ---------------------------------------------------------------- panel state
-type LayerKey = 'parcels' | 'city' | 'brgy' | 'sections' | 'roads' | 'bldg' | 'biz'
+type LayerKey = 'parcels' | 'city' | 'brgy' | 'sections' | 'roads' | 'bldg' | 'photos' | 'biz'
 const LAYERS: Array<{ key: LayerKey; name: string; swatch: string; later?: string }> = [
   { key: 'parcels', name: 'Parcels', swatch: '#F6E7A6' },
   { key: 'city', name: 'City boundary', swatch: '#1D2939' },
   { key: 'brgy', name: 'Barangay boundary', swatch: '#B42318' },
   { key: 'sections', name: 'Tax map sections', swatch: '#1F5FAD' },
-  { key: 'bldg', name: 'Buildings', swatch: '#8C6D46', later: 'Phase 3' },
+  { key: 'bldg', name: 'Buildings', swatch: '#8C6D46' },
+  { key: 'photos', name: 'Photos', swatch: '#1F5FAD' },
   { key: 'biz', name: 'Businesses', swatch: '#7B3FA0', later: 'Phase 3' },
 ]
-const visible = reactive<Record<LayerKey, boolean>>({ parcels: true, city: true, brgy: true, sections: false, roads: false, bldg: false, biz: false })
+const visible = reactive<Record<LayerKey, boolean>>({ parcels: true, city: true, brgy: true, sections: false, roads: false, bldg: false, photos: false, biz: false })
 const parcelCount = computed(() => {
   if (viewport.tooFar.value) return ''
   const n = features.value.length
@@ -109,6 +114,10 @@ watch(
     if (t !== 'merge') picked.value = []
     if (t !== 'section') sectionEditing.value = null
     if (t !== 'boundary') outlineEditing.value = null
+    if (t !== 'building' && buildingStore.shapeEdit) {
+      buildingStore.shapeEdit = null
+      buildingLayer.redraw()
+    }
     restyleAll()
   },
 )
@@ -497,6 +506,8 @@ onMounted(() => {
   })
   viewport.attach(map)
   tools.attach(map)
+  buildingLayer.attach(map)
+  photoLayer.attach(map)
   if (store.focusId) zoomTo(store.focusId)
   openSectionFromRoute()
   openOutlineFromRoute()
@@ -677,6 +688,68 @@ function closeOutline() {
   if (route.query.outline) router.replace({ query: { ...route.query, outline: undefined } })
 }
 
+// ---------------------------------------------------------------- buildings (plan Days 56-58)
+const buildingStore = useBuildingStore()
+const buildingLayer = useBuildingLayer({
+  isOn: () => visible.bldg,
+  hiddenId: () => buildingStore.shapeEdit?.building.id ?? null,
+  clickable: () => tools.tool.value === 'select',
+  onPick: (buildingId, parcelId) => {
+    buildingStore.open(parcelId, buildingId)
+    store.select(parcelId)
+  },
+})
+watch(() => visible.bldg, () => buildingLayer.update())
+const buildingCount = computed(() => {
+  if (!visible.bldg) return ''
+  if (buildingLayer.zoomedOut.value) return 'Zoom in'
+  const n = buildingLayer.count.value
+  return buildingLayer.truncated.value ? `${n.toLocaleString()}+` : n.toLocaleString()
+})
+/** The Buildings tab asks to draw a footprint or place a point. */
+watch(
+  () => buildingStore.shapeEdit,
+  (edit) => {
+    if (!edit || !map) return
+    visible.bldg = true
+    const g = edit.building.geometry
+    tools.startBuilding(g, edit.kind)
+    buildingLayer.redraw()
+    // Nothing drawn yet: show the parcel it goes on.
+    if (!g || (edit.kind === 'point') !== (g.type === 'Point')) zoomTo(edit.building.parcel_id)
+  },
+)
+function closeBuilding() {
+  tools.stop()
+}
+
+// ---------------------------------------------------------------- photos (plan Day 60)
+const photoLayer = usePhotoLayer({
+  isOn: () => visible.photos,
+  clickable: () => tools.tool.value === 'select',
+  onPick: (p) => {
+    if (p.of === 'building') buildingStore.open(p.parcel_id!, p.of_id)
+    store.select(p.parcel_id)
+  },
+})
+watch(() => visible.photos, () => photoLayer.update())
+const photoCount = computed(() => (!visible.photos ? '' : photoLayer.zoomedOut.value ? 'Zoom in' : photoLayer.count.value.toLocaleString()))
+/** "Show where taken" in a gallery: fly there and mark the spot for a few seconds. */
+let photoSpot: L.Marker | null = null
+watch(
+  () => buildingStore.photoAt,
+  (at) => {
+    if (!at || !map) return
+    buildingStore.photoAt = null
+    visible.photos = true
+    map.setView([at.lat, at.lng], Math.max(map.getZoom(), 19))
+    photoSpot?.remove()
+    photoSpot = L.marker([at.lat, at.lng], { icon: L.divIcon({ className: 'photo-pin spot', iconSize: [26, 26], html: '' }), interactive: false }).addTo(map)
+    const spot = photoSpot
+    setTimeout(() => spot.remove(), 6000)
+  },
+)
+
 // Whether the LGU has any parcels at all, for the empty state.
 const anyParcels = useQuery({
   queryKey: ['parcels', 'any'],
@@ -743,7 +816,7 @@ function onSaved() {
         <label v-for="l in LAYERS" :key="l.key" class="lyr" :class="{ later: l.later }">
           <input v-model="visible[l.key]" type="checkbox" :disabled="!!l.later" />
           <span class="sw" :style="{ background: l.swatch }" />{{ l.name }}
-          <em>{{ l.later ?? (l.key === 'parcels' ? parcelCount : '') }}</em>
+          <em>{{ l.later ?? (l.key === 'parcels' ? parcelCount : l.key === 'bldg' ? buildingCount : l.key === 'photos' ? photoCount : '') }}</em>
         </label>
       </div>
       <label class="lyr" :class="{ later: !sources.data.value?.roads }">
@@ -824,6 +897,15 @@ function onSaved() {
       <SplitCard v-if="tools.tool.value === 'split' && editing" :key="editing.id" :tools="tools" :parcel="editing" @saved="onSplit" />
       <MergeCard v-if="tools.tool.value === 'merge'" :tools="tools" :picked="picked" :loading="picking" @remove="pick" @saved="onMerged" />
       <SectionCard v-if="tools.tool.value === 'section' && sectionEditing" :key="sectionEditing.id" :tools="tools" :section="sectionEditing" :neighbours="sectionNeighbours" @saved="onSectionSaved" @close="closeSection" />
+      <BuildingShapeCard
+        v-if="tools.tool.value === 'building' && buildingStore.shapeEdit"
+        :key="`${buildingStore.shapeEdit.building.id}-${buildingStore.shapeEdit.kind}`"
+        :tools="tools"
+        :building="buildingStore.shapeEdit.building"
+        :kind="buildingStore.shapeEdit.kind"
+        @saved="closeBuilding"
+        @close="closeBuilding"
+      />
       <BarangayOutlineCard v-if="tools.tool.value === 'boundary' && outlineEditing" :key="outlineEditing.id" :tools="tools" :outline="outlineEditing" :neighbours="outlineNeighbours" @saved="closeOutline" @close="closeOutline" />
       <div v-if="anyParcels.data.value === false" class="ov nodata">
         <b>No parcels on the map yet</b>
@@ -850,6 +932,12 @@ function onSaved() {
 </template>
 
 <style>
+.photo-pin { background: #1F5FAD; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 1px 3px rgb(16 24 40 / 40%); }
+.photo-pin.spot { background: transparent; border: 3px solid #1F5FAD; box-shadow: 0 0 0 4px rgb(31 95 173 / 25%); }
+.photo-tip { padding: 4px; }
+.photo-tip img { display: block; border-radius: 4px; }
+.photo-tip span { display: block; max-width: 160px; white-space: normal; padding-top: 4px; font-size: 12px; }
+.bldg-point { background: #8C6D46; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px #1F5FAD; cursor: move; }
 .measure-tip { font: 600 12px/1.2 inherit; background: #fff; border: 1px solid #7A2E0E; color: #7A2E0E; box-shadow: none; }
 .section-label { color: #1F5FAD; font: 700 11px/1.2 var(--mono); white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff; transform: translate(-50%, -50%); }
 .brgy-label { color: #B42318; font: 600 12px/1.2 inherit; text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff; transform: translate(-50%, -50%); }

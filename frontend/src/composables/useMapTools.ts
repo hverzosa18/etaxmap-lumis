@@ -13,11 +13,11 @@ import L from 'leaflet'
 import '@geoman-io/leaflet-geoman-free'
 import '@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css'
 import { computed, reactive, ref, shallowRef } from 'vue'
-import type { LineString, MultiPolygon, Polygon, Position } from 'geojson'
+import type { LineString, MultiPolygon, Point, Polygon, Position } from 'geojson'
 import { formatArea, formatLength, lineLength, metresPerPixel, polygonArea } from '@/lib/geometry'
 import type { Overlaps } from '@/lib/parcels'
 
-export type Tool = 'select' | 'draw' | 'edit' | 'measure' | 'split' | 'merge' | 'section' | 'boundary'
+export type Tool = 'select' | 'draw' | 'edit' | 'measure' | 'split' | 'merge' | 'section' | 'boundary' | 'building'
 export type Shape = Polygon | MultiPolygon
 
 export interface Measurement {
@@ -66,6 +66,9 @@ export function useMapTools() {
   let lineLayers: L.Polyline[] = []
 
   let layer: L.Polygon | null = null
+  /** A building placed as a point (plan Day 58): a draggable marker. */
+  const point = shallowRef<Point | null>(null)
+  let marker: L.Marker | null = null
   /** The parcel's own map shape, hidden from snapping while it is edited. */
   let original: L.Path | null = null
   let measuring: 'Line' | 'Polygon' | null = null
@@ -158,7 +161,13 @@ export function useMapTools() {
   function onCreate(e: { layer: L.Layer; shape: string }) {
     if (measuring) return finishMeasure(e.layer as L.Polyline)
     if (tool.value === 'split') return addLine(e.layer as L.Polyline)
-    if (tool.value !== 'draw' && tool.value !== 'section' && tool.value !== 'boundary') return
+    if (tool.value === 'building' && e.shape === 'Marker') {
+      groups.work.removeLayer(e.layer)
+      map?.pm.disableDraw()
+      const ll = (e.layer as L.Marker).getLatLng()
+      return placePoint({ type: 'Point', coordinates: [ll.lng, ll.lat] })
+    }
+    if (tool.value !== 'draw' && tool.value !== 'section' && tool.value !== 'boundary' && tool.value !== 'building') return
     groups.work.removeLayer(e.layer)
     const geometry = toShape(e.layer as L.Polygon)
     history.value = [geometry]
@@ -174,6 +183,8 @@ export function useMapTools() {
       if (moving.value) layer.pm.disableLayerDrag()
     }
     layer = null
+    marker = null
+    point.value = null
     moving.value = false
     for (const g of Object.values(groups)) g.clearLayers()
     if (original) (original.options as { snapIgnore?: boolean }).snapIgnore = false
@@ -260,7 +271,7 @@ export function useMapTools() {
 
   // ------------------------------------------------------------ section outlines (Day 39)
   /** Draw a section's outline, or edit the one it has. */
-  function startSection(geometry: Shape | null, kind: 'section' | 'boundary' = 'section') {
+  function startSection(geometry: Shape | null, kind: 'section' | 'boundary' | 'building' = 'section') {
     stop()
     tool.value = kind
     if (geometry) {
@@ -271,6 +282,34 @@ export function useMapTools() {
       map?.pm.setGlobalOptions({ ...pmOptions(), layerGroup: groups.work })
       map?.pm.enableDraw('Polygon', pmOptions())
     }
+  }
+
+  // ------------------------------------------------------------ buildings (Day 58)
+  /** Draw or correct a building's footprint, or place it as a point. */
+  function startBuilding(geometry: Shape | Point | null, kind: 'footprint' | 'point') {
+    if (kind === 'footprint') return startSection(geometry && geometry.type !== 'Point' ? geometry : null, 'building')
+    stop()
+    tool.value = 'building'
+    if (geometry?.type === 'Point') {
+      placePoint(geometry)
+      map?.setView([geometry.coordinates[1]!, geometry.coordinates[0]!], Math.max(map.getZoom(), 18))
+    } else {
+      map?.pm.setGlobalOptions({ ...pmOptions(), layerGroup: groups.work })
+      map?.pm.enableDraw('Marker', { snappable: snapping.on, snapDistance: snapping.px, markerStyle: { icon: pointIcon() } } as object)
+    }
+  }
+
+  const pointIcon = () => L.divIcon({ className: 'bldg-point', iconSize: [16, 16], html: '' })
+
+  function placePoint(p: Point) {
+    if (marker) groups.work.removeLayer(marker)
+    marker = L.marker([p.coordinates[1]!, p.coordinates[0]!], { draggable: true, icon: pointIcon(), pmIgnore: true, snapIgnore: true } as L.MarkerOptions)
+    marker.on('dragend', () => {
+      const ll = marker!.getLatLng()
+      point.value = { type: 'Point', coordinates: [ll.lng, ll.lat] }
+    })
+    groups.work.addLayer(marker)
+    point.value = p
   }
 
   /** Draw or correct a barangay's outline: the same editing as a section's (drag, add, remove corners). */
@@ -377,7 +416,7 @@ export function useMapTools() {
     tool, snapping, snapMetres, shape, canUndo, moving, measurements, live, lines,
     attach, detach, applySnapping, startDraw, startEdit, startMeasure, stop, undo, toggleMove, frame,
     showOverlaps, showEarlier, clearMeasurements,
-    startSplit, undoLine, startMerge, showTargets, showPreview, startSection, startBoundary, load,
+    startSplit, undoLine, startMerge, showTargets, showPreview, startSection, startBoundary, load, point, startBuilding,
   }
 }
 
