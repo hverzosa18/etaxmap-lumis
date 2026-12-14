@@ -4,12 +4,12 @@ import L from 'leaflet'
 import type { Feature, MultiPolygon } from 'geojson'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { RouterLink } from 'vue-router'
-import { fetchBarangayBoundaries } from '@/lib/api'
+import { fetchBarangayBoundaries, fetchLguOutline } from '@/lib/api'
 import { assessLabel, fetchParcel, listParcels, taxLabel, type ParcelMapProps } from '@/lib/parcels'
 import { useLgu } from '@/composables/useLgu'
 import { useViewportParcels } from '@/composables/useViewportParcels'
 import ParcelPanel from '@/components/ParcelPanel.vue'
-import { CLASSIFICATIONS, DEFAULT_MAP_VIEW, STATUS_COLORS, type ColorBy } from '@/data/reference'
+import { CLASSIFICATIONS, DEFAULT_MAP_VIEW, NOT_CLASSIFIED, STATUS_COLORS, UNCLASSIFIED_COLOR, type ColorBy } from '@/data/reference'
 import { useParcelStore } from '@/stores/parcels'
 import { useSessionStore } from '@/stores/session'
 import { useToastStore } from '@/stores/toast'
@@ -22,15 +22,16 @@ const viewport = useViewportParcels()
 const features = computed(() => viewport.data.value?.features ?? [])
 
 // ---------------------------------------------------------------- panel state
-type LayerKey = 'parcels' | 'brgy' | 'sections' | 'bldg' | 'biz'
+type LayerKey = 'parcels' | 'city' | 'brgy' | 'sections' | 'bldg' | 'biz'
 const LAYERS: Array<{ key: LayerKey; name: string; swatch: string; later?: string }> = [
   { key: 'parcels', name: 'Parcels', swatch: '#F6E7A6' },
+  { key: 'city', name: 'City boundary', swatch: '#1D2939' },
   { key: 'brgy', name: 'Barangay boundary', swatch: '#B42318' },
   { key: 'sections', name: 'Tax map sections', swatch: '#1F5FAD', later: 'Phase 2' },
   { key: 'bldg', name: 'Buildings', swatch: '#8C6D46', later: 'Phase 3' },
   { key: 'biz', name: 'Businesses', swatch: '#7B3FA0', later: 'Phase 3' },
 ]
-const visible = reactive<Record<LayerKey, boolean>>({ parcels: true, brgy: true, sections: false, bldg: false, biz: false })
+const visible = reactive<Record<LayerKey, boolean>>({ parcels: true, city: true, brgy: true, sections: false, bldg: false, biz: false })
 const parcelCount = computed(() => {
   if (viewport.tooFar.value) return ''
   const n = features.value.length
@@ -68,7 +69,8 @@ const classes = computed(() =>
 const coords = ref('')
 
 const legend = computed(() => {
-  if (store.colorBy === 'cls') return classes.value.map((c) => ({ color: c.color, label: `${c.name} (${c.code})` }))
+  if (store.colorBy === 'cls')
+    return [...classes.value.map((c) => ({ color: c.color, label: `${c.name} (${c.code})` })), { color: UNCLASSIFIED_COLOR, label: NOT_CLASSIFIED }]
   return Object.entries(STATUS_COLORS[store.colorBy]).map(([k, color]) => ({
     color,
     label: k === '—' ? 'No status' : k,
@@ -92,7 +94,8 @@ function pickBaseMap(b: BaseMap) {
 // ---------------------------------------------------------------- map
 const mapEl = ref<HTMLElement | null>(null)
 let map: L.Map | undefined
-const groups: Record<'parcels' | 'labels' | 'brgy', L.LayerGroup> = {
+const groups: Record<'parcels' | 'labels' | 'brgy' | 'city', L.LayerGroup> = {
+  city: L.layerGroup(),
   parcels: L.layerGroup(),
   labels: L.layerGroup(),
   brgy: L.layerGroup(),
@@ -102,7 +105,7 @@ const shapes = new Map<number, L.Path>()
 let hovered: number | null = null
 
 function fillOf(p: ParcelMapProps): string {
-  if (store.colorBy === 'cls') return classes.value.find((c) => c.code === p.classification)?.color ?? '#DDDDDD'
+  if (store.colorBy === 'cls') return classes.value.find((c) => c.code === p.classification)?.color ?? UNCLASSIFIED_COLOR
   if (store.colorBy === 'assess') return STATUS_COLORS.assess[assessLabel(p.assessment_status)]
   return STATUS_COLORS.tax[taxLabel(p.tax_status)]
 }
@@ -182,7 +185,7 @@ function drawLabels() {
 
 function applyVisibility() {
   if (!map) return
-  const want = { parcels: visible.parcels && !viewport.tooFar.value, brgy: visible.brgy, labels: visible.parcels }
+  const want = { parcels: visible.parcels && !viewport.tooFar.value, brgy: visible.brgy, city: visible.city, labels: visible.parcels }
   for (const key of Object.keys(want) as Array<keyof typeof want>) {
     if (want[key] && !map.hasLayer(groups[key])) groups[key].addTo(map)
     if (!want[key] && map.hasLayer(groups[key])) map.removeLayer(groups[key])
@@ -213,6 +216,7 @@ onMounted(() => {
   else map.setView(DEFAULT_MAP_VIEW.center, DEFAULT_MAP_VIEW.zoom)
   applyVisibility()
   drawBarangays()
+  drawCity()
 
   map.on('moveend', () => {
     const c = map!.getCenter()
@@ -275,6 +279,24 @@ function drawBarangays() {
 }
 watch(() => boundaries.data.value, drawBarangays)
 
+// ---------------------------------------------------------------- the city's outline
+const outline = useQuery({ queryKey: ['lgu-outline'], queryFn: fetchLguOutline, staleTime: 5 * 60_000 })
+/** Shown under the layer list while any barangay outline is traced from parcels. */
+const provisionalOutlines = computed(() => !!outline.data.value?.properties.provisional)
+
+function drawCity() {
+  const data = outline.data.value
+  if (!map || !data?.geometry) return
+  groups.city.clearLayers()
+  // A wide pale halo under a dark line keeps the edge readable on streets and satellite alike.
+  for (const style of [
+    { color: '#FFFFFF', weight: 7, opacity: 0.7 },
+    { color: '#1D2939', weight: 3, opacity: 1 },
+  ])
+    groups.city.addLayer(L.geoJSON(data as Feature<MultiPolygon>, { interactive: false, style: { ...style, fill: false } }))
+}
+watch(() => outline.data.value, drawCity)
+
 // Whether the LGU has any parcels at all, for the empty state.
 const anyParcels = useQuery({
   queryKey: ['parcels', 'any'],
@@ -321,6 +343,7 @@ function onSaved() {
           <em>{{ l.later ?? (l.key === 'parcels' ? parcelCount : '') }}</em>
         </label>
       </div>
+      <p v-if="provisionalOutlines" class="mute small note">Boundaries are traced from parcels (provisional) until the official file is uploaded.</p>
 
       <div class="sec">COLOUR BY</div>
       <div class="seg">
@@ -379,6 +402,7 @@ function onSaved() {
 .head { color: var(--head); }
 .right { margin-left: auto; }
 .layers { display: grid; gap: 4px; }
+.note { margin: 6px 0 0; line-height: 1.35; }
 .lyr { display: flex; align-items: center; gap: 10px; font-size: 13px; min-height: 28px; cursor: pointer; }
 .lyr input { width: 16px; height: 16px; accent-color: var(--navy); }
 .lyr .sw { width: 12px; height: 12px; border-radius: 2px; }

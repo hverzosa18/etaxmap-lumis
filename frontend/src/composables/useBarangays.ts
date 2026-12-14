@@ -17,6 +17,7 @@ export function useBarangays() {
       buildings: b.buildings,
       coverage: b.parcels ? Math.round(((b.parcels - b.parcels_without_geometry) / b.parcels) * 100) : 0,
       hasBoundary: b.has_boundary,
+      boundarySource: b.boundary_source,
     })),
   )
   return { barangays, isLoading: query.isLoading, isError: query.isError }

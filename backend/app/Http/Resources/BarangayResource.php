@@ -18,6 +18,8 @@ class BarangayResource extends JsonResource
             'psgc_code' => $this->psgc_code,
             'correspondence_code' => $this->correspondence_code,
             'has_boundary' => (bool) ($this->getAttribute('has_boundary') ?? false),
+            // 'uploaded' (official file) or 'traced' (provisional, drawn from parcels).
+            'boundary_source' => $this->getAttribute('boundary_source'),
             // Inventory counts are filled in once parcels exist (plan Day 73).
             'parcels' => 0,
             'parcels_without_pin' => 0,

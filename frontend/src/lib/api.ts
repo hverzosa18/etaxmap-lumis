@@ -1,5 +1,5 @@
 import axios from 'axios'
-import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson'
+import type { Feature, FeatureCollection, MultiPolygon, Polygon } from 'geojson'
 
 /**
  * API client for the Laravel backend. Requests go to /api on the same origin
@@ -126,6 +126,8 @@ export interface ApiBarangay {
   psgc_code: string | null
   correspondence_code: string | null
   has_boundary: boolean
+  /** 'uploaded' (official file) or 'traced' (provisional, drawn from parcels); null without a boundary. */
+  boundary_source: 'uploaded' | 'traced' | null
   parcels: number
   parcels_without_pin: number
   parcels_without_geometry: number
@@ -267,7 +269,13 @@ export async function saveBoundaryImport(id: number) {
 
 /** Barangay boundaries as GeoJSON, for the Tax Map's barangay layer (plan Day 15). */
 export async function fetchBarangayBoundaries() {
-  return (await api.get<FeatureCollection<MultiPolygon, { id: number; name: string; psgc_code: string | null }>>('/barangays/boundaries')).data
+  return (await api.get<FeatureCollection<MultiPolygon, { id: number; name: string; psgc_code: string | null; provisional: boolean }>>('/barangays/boundaries'))
+    .data
+}
+
+/** The LGU's outline: its barangay boundaries merged. Geometry is null until one has a boundary. */
+export async function fetchLguOutline() {
+  return (await api.get<Feature<MultiPolygon | null, { name: string | null; barangays: number; provisional: boolean }>>('/barangays/outline')).data
 }
 
 // --- User management (plan Day 15) ---

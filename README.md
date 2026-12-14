@@ -61,6 +61,8 @@ Phase 1 of the plan (Days 1–30) is built: sign-in, roles, tenant isolation, LG
 | Tax Map | Barangay boundaries; parcels loaded for the visible area only (from zoom 17), simplified for the zoom level and drawn on a canvas; colour by the LGU's own classes, assessment or tax status; details panel with tabs; edit form with an owner picker, field-level errors and a version check; base map choice. Drawing tools in Phase 2. Measured with 20,000 parcels: see [docs/performance.md](docs/performance.md). |
 | Search and Parcels screen | Header search by PIN, owner, lot or title number zooms to the parcel. Registry table with filters and cursor paging. |
 | Change history | Each parcel's History tab: who changed what and when, from the audit log, in names rather than ids; tax status changes only for those allowed to see them |
+| Old GIS app import | `php artisan parcels:import-legacy` brings in the 9,842 parcels of San Juan's earlier GIS app from its database dump: PINs padded to the format, barangays matched by name, shapes repaired, with a dry run and a report. Parcels without a class show as Not classified: see [docs/legacy-import.md](docs/legacy-import.md) |
+| Barangay and city outlines | Provisional barangay outlines traced from the parcels (`php artisan barangays:trace-outlines`), replaced by official uploads; the city outline is the barangays merged, on its own map layer: see [docs/barangay-outlines.md](docs/barangay-outlines.md) |
 | Backups | Nightly database backup to object storage, thinned out over time, with a missed-backup check and a tested restore script: see [docs/backups.md](docs/backups.md) |
 | Import, PIN Assignment | Placeholders listing the planned steps (Phase 2) |
 | Reports | Parcel inventory table (empty); other reports Phases 7–8 |

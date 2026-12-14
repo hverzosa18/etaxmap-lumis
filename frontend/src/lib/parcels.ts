@@ -34,7 +34,8 @@ export interface ApiParcel {
   title_no: string | null
   owner?: { id: number; name: string } | null
   owner_id: number | null
-  classification: string
+  /** Null for parcels not classified yet, e.g. imported from a system that had no class. */
+  classification: string | null
   area_sqm: number | null
   titled_area_sqm: number | null
   area_difference_percent: number | null
@@ -55,7 +56,7 @@ export interface ParcelMapProps {
   barangay_id: number
   section: number | null
   lot_no: string | null
-  classification: string
+  classification: string | null
   assessment_status: AssessmentCode
   tax_status?: TaxCode | null
   owner: string | null
@@ -77,6 +78,7 @@ export async function fetchParcel(id: number): Promise<ApiParcel> {
 export interface ParcelFilters {
   q?: string
   barangay_id?: number | ''
+  /** A class code, or 'none' for parcels not classified yet. */
   classification?: string
   assessment_status?: AssessmentCode | ''
 }

@@ -7,7 +7,7 @@ import ParcelInfo from '@/components/parcel/ParcelInfo.vue'
 import ParcelEditForm from '@/components/parcel/ParcelEditForm.vue'
 import ParcelHistory from '@/components/parcel/ParcelHistory.vue'
 import PlannedTab from '@/components/parcel/PlannedTab.vue'
-import { CLASSIFICATIONS } from '@/data/reference'
+import { CLASSIFICATIONS, NOT_CLASSIFIED } from '@/data/reference'
 import { errorMessage } from '@/lib/api'
 import { assessLabel, fetchParcel, taxLabel, type ApiParcel } from '@/lib/parcels'
 import { assessTone, taxTone } from '@/lib/status'
@@ -46,7 +46,8 @@ watch(id, () => {
 })
 
 const className = computed(() => {
-  const code = parcel.value?.classification ?? ''
+  const code = parcel.value?.classification ?? null
+  if (code === null) return NOT_CLASSIFIED
   return lgu.value?.config.classifications.find((c) => c.code === code)?.name ?? CLASSIFICATIONS[code as keyof typeof CLASSIFICATIONS]?.name ?? code
 })
 const canEdit = computed(() => session.can('parcels.edit'))

@@ -3,7 +3,7 @@ import { computed, reactive, ref } from 'vue'
 import axios from 'axios'
 import { useQueryClient } from '@tanstack/vue-query'
 import OwnerPicker from '@/components/parcel/OwnerPicker.vue'
-import { CLASSIFICATIONS } from '@/data/reference'
+import { CLASSIFICATIONS, NOT_CLASSIFIED } from '@/data/reference'
 import { errorMessage, fieldErrors } from '@/lib/api'
 import { ASSESSMENT_LABELS, EDITABLE_ASSESSMENT, updateParcel, type ApiParcel, type ParcelChanges } from '@/lib/parcels'
 import { useBarangays } from '@/composables/useBarangays'
@@ -126,6 +126,7 @@ async function reload() {
     </div>
     <label class="f">Classification
       <select v-model="form.classification" :aria-invalid="!!errors.classification">
+        <option v-if="form.classification === null" :value="null" disabled>{{ NOT_CLASSIFIED }}: choose one</option>
         <option v-for="c in classes" :key="c.code" :value="c.code">{{ c.name }} ({{ c.code }})</option>
       </select>
       <small v-if="errors.classification" class="err">{{ errors.classification }}</small>

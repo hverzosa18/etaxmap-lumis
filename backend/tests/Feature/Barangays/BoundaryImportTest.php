@@ -167,6 +167,7 @@ it('lets the admin fix matches, refuses to use a barangay twice, and saves bound
 
     expect(Barangay::whereNotNull('boundary')->pluck('name')->sort()->values()->all())
         ->toBe(['Addition Hills', 'Greenhills', 'Isabelita'])
+        ->and(Barangay::whereNotNull('boundary')->pluck('boundary_source')->unique()->all())->toBe(['uploaded'])
         ->and(Audit::where('event', 'boundary_updated')->where('lgu_id', $this->lgu->id)->count())->toBe(3);
 
     // Saved uploads can't be changed again.

@@ -3,7 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useInfiniteQuery } from '@tanstack/vue-query'
 import { useRouter } from 'vue-router'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { CLASSIFICATIONS } from '@/data/reference'
+import { CLASSIFICATIONS, NOT_CLASSIFIED } from '@/data/reference'
 import { errorMessage } from '@/lib/api'
 import { ASSESSMENT_LABELS, assessLabel, listParcels, taxLabel, type AssessmentCode, type ParcelFilters } from '@/lib/parcels'
 import { assessTone } from '@/lib/status'
@@ -23,7 +23,7 @@ const { lgu } = useLgu()
 const classes = computed(
   () => lgu.value?.config.classifications ?? Object.entries(CLASSIFICATIONS).map(([code, v]) => ({ code, name: v.name, color: v.color })),
 )
-const className = (code: string) => classes.value.find((c) => c.code === code)?.name ?? code
+const className = (code: string | null) => (code === null ? NOT_CLASSIFIED : (classes.value.find((c) => c.code === code)?.name ?? code))
 const canSeeTax = computed(() => session.can('tax.view'))
 
 // The search box waits for a pause in typing; the dropdowns apply at once.
@@ -76,6 +76,7 @@ function open(id: number) {
         <select v-model="filters.classification" aria-label="Classification">
           <option value="">All classes</option>
           <option v-for="c in classes" :key="c.code" :value="c.code">{{ c.name }}</option>
+          <option value="none">{{ NOT_CLASSIFIED }}</option>
         </select>
         <select v-model="filters.assessment_status" aria-label="Assessment status">
           <option value="">All statuses</option>

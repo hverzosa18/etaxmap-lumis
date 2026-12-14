@@ -106,6 +106,8 @@ All in **Ubuntu**, from `~/etaxmap-lumis`.
 | Rebuild the PHP image after `infra/php/Dockerfile` changes in a pull | `docker compose build app && docker compose up -d` |
 | Start over with a clean database | `docker compose exec app php artisan migrate:fresh --seed` |
 | Add 2,000 fake parcels for testing (San Juan) | `docker compose exec app php artisan parcels:fake` (`--count=20000` for more, `--remove` to delete them) |
+| Import the old GIS app's parcels (dump in `backend/storage/app/imports/`) | `docker compose exec app php artisan parcels:import-legacy storage/app/imports/gis-app-backup.sql --dry-run`, then without `--dry-run`: see [legacy-import.md](legacy-import.md) |
+| Trace barangay outlines from parcels (provisional) | `docker compose exec app php artisan barangays:trace-outlines --dry-run`, then without `--dry-run`; `--replace` to trace again: see [barangay-outlines.md](barangay-outlines.md) |
 | Make a database backup now | `docker compose exec app php artisan backup:run --only-db` |
 | Check a backup restores (throwaway container) | `infra/scripts/test-restore.sh --backup-first` (in Ubuntu, from the project folder) |
 | Run the 20,000-parcel performance check | `docker compose exec -e PERF=1 app ./vendor/bin/pest tests/Feature/Parcels/PerformanceTest.php` |

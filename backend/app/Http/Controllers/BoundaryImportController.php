@@ -132,7 +132,7 @@ class BoundaryImportController extends Controller
         DB::transaction(function () use ($matched, $boundaryImport, $request) {
             $had = Barangay::whereIn('id', $matched->pluck('barangay_id'))->whereNotNull('boundary')->pluck('id')->flip();
             DB::update(<<<'SQL'
-                UPDATE barangays b SET boundary = f.geom, updated_at = now()
+                UPDATE barangays b SET boundary = f.geom, boundary_source = 'uploaded', updated_at = now()
                 FROM boundary_import_features f
                 WHERE f.boundary_import_id = ? AND f.barangay_id = b.id
                 SQL, [$boundaryImport->id]);

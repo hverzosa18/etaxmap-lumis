@@ -58,23 +58,50 @@ class BarangayController extends Controller
         Gate::authorize('viewAny', Barangay::class);
 
         $features = Barangay::query()->whereNotNull('boundary')->orderBy('name')
-            ->select('id', 'name', 'psgc_code')
+            ->select('id', 'name', 'psgc_code', 'boundary_source')
             ->selectRaw('ST_AsGeoJSON(ST_Multi(ST_SimplifyPreserveTopology(boundary, 0.000005)), 6) as geometry')
             ->get()
             ->map(fn (Barangay $b) => [
                 'type' => 'Feature',
                 'id' => $b->id,
-                'properties' => ['id' => $b->id, 'name' => $b->name, 'psgc_code' => $b->psgc_code],
+                'properties' => ['id' => $b->id, 'name' => $b->name, 'psgc_code' => $b->psgc_code, 'provisional' => $b->getAttribute('boundary_source') === 'traced'],
                 'geometry' => json_decode((string) $b->getAttribute('geometry'), true),
             ]);
 
         return response()->json(['type' => 'FeatureCollection', 'features' => $features]);
     }
 
+    /**
+     * The LGU's outline: its barangay boundaries merged, as one GeoJSON Feature (geometry null
+     * until a barangay has a boundary). Provisional while any of them is traced from parcels.
+     */
+    public function outline(Request $request): JsonResponse
+    {
+        Gate::authorize('viewAny', Barangay::class);
+
+        $row = Barangay::query()->whereNotNull('boundary')
+            // Outer edges only: merging leaves sub-metre slivers between neighbours as holes.
+            ->selectRaw('ST_AsGeoJSON(ST_Multi(ST_SimplifyPreserveTopology((
+                select ST_Collect(ST_MakePolygon(ST_ExteriorRing(d.geom))) from ST_Dump(ST_Union(boundary)) d
+            ), 0.000005)), 6) as geometry')
+            ->selectRaw("count(*) as barangays, bool_or(boundary_source = 'traced') as provisional")
+            ->toBase()->first();
+
+        return response()->json([
+            'type' => 'Feature',
+            'properties' => [
+                'name' => $request->user()?->lgu?->name,
+                'barangays' => (int) ($row->barangays ?? 0),
+                'provisional' => (bool) ($row->provisional ?? false),
+            ],
+            'geometry' => isset($row->geometry) ? json_decode((string) $row->geometry, true) : null,
+        ]);
+    }
+
     /** @return Builder<Barangay> */
     private function query(): Builder
     {
-        return Barangay::query()->select('id', 'lgu_id', 'name', 'psgc_code', 'correspondence_code')
+        return Barangay::query()->select('id', 'lgu_id', 'name', 'psgc_code', 'correspondence_code', 'boundary_source')
             ->selectRaw('boundary is not null as has_boundary');
     }
 

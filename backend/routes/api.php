@@ -40,6 +40,7 @@ Route::middleware(['auth:sanctum', ResolveLgu::class])->group(function () {
     Route::put('/boundary-imports/{boundaryImport}/matches', [BoundaryImportController::class, 'updateMatches'])->name('boundary-imports.matches');
     Route::post('/boundary-imports/{boundaryImport}/save', [BoundaryImportController::class, 'save'])->name('boundary-imports.save');
     Route::get('/barangays/boundaries', [BarangayController::class, 'boundaries'])->name('barangays.boundaries');
+    Route::get('/barangays/outline', [BarangayController::class, 'outline'])->name('barangays.outline');
 
     // Owners and parcels (plan Days 16-18).
     Route::get('/owners', [OwnerController::class, 'index'])->name('owners.index');

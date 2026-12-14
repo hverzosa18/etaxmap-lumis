@@ -37,7 +37,9 @@ class ParcelController extends Controller
 
         $filters = [
             AllowedFilter::exact('barangay_id'),
-            AllowedFilter::exact('classification'),
+            // filter[classification]=none finds parcels not classified yet (e.g. imported ones).
+            AllowedFilter::callback('classification', fn (Builder $q, $value) => $value === 'none'
+                ? $q->whereNull('classification') : $q->where('classification', $value)),
             AllowedFilter::exact('assessment_status'),
             AllowedFilter::exact('owner_id'),
             AllowedFilter::beginsWith('pin'),

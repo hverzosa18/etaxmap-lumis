@@ -53,6 +53,8 @@ class ParcelResource extends JsonResource
                     number_format((float) $this->titled_area_sqm, 2), $tolerance)]]
                 : [],
             'remarks' => $this->remarks,
+            // Where an imported parcel came from, e.g. "gis-app:san_juan_maps_09_27:1234".
+            'source_ref' => $this->source_ref,
             'version' => $this->version,
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

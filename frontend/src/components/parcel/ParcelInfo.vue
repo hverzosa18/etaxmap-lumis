@@ -18,7 +18,7 @@ const rows = computed(() => {
     ['Survey no.', dash(p.survey_no)],
     ['Title no.', dash(p.title_no)],
     ['Declared owner', p.owner?.name ?? '—'],
-    ['Classification', `${props.className} (${p.classification})`],
+    ['Classification', p.classification === null ? props.className : `${props.className} (${p.classification})`],
     ['Titled area', m2(p.titled_area_sqm)],
   ] as const
 })

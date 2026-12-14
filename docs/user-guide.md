@@ -87,7 +87,7 @@ Do this once, before anyone imports or draws parcels. Open **LGU Settings** from
 | **Classification codes** | Your property classes: a short code (R, C, I, A, S…), the name, and the colour used on the map. Codes must be unique. |
 | **Tax rates** | Basic RPT (up to 2%) and SEF (up to 1%) rates, the active SMV ordinance and its effective year, machinery depreciation and minimum residual value |
 | **Users & roles** | Add staff, give each a role, reset passwords and deactivate people who leave (see below) |
-| **Barangays** | Your barangays and whether each has a boundary on the map. Upload boundaries here (see below). |
+| **Barangays** | Your barangays and whether each has a boundary on the map: **Uploaded** (official file), **Traced (provisional)** (drawn from your parcels until the official file is uploaded) or **Not uploaded**. Upload boundaries here (see below). |
 
 Select **Save changes** to keep your edits, or **Discard** to drop them. If something is not allowed, for example a tax rate above the legal limit, the message says what to fix and nothing is saved. Settings apply only to your LGU, and every change is written to the audit log.
 
@@ -100,7 +100,7 @@ Select **Save changes** to keep your edits, or **Discard** to drop them. If some
 5. Check the shapes. eTaxMap suggests a barangay for each shape from its PSGC code, or from its name. Green shapes on the map are matched, red ones are not. Select a row to zoom to its shape, and change the barangay where the suggestion is wrong. Leave shapes that are not barangays as **Not a barangay / skip**.
 6. Select **Save**. Boundaries already on the map for those barangays are replaced, and you are asked to confirm first.
 
-The boundaries then appear on the Tax Map's **Barangay boundary** layer.
+The boundaries then appear on the Tax Map's **Barangay boundary** layer. Uploaded boundaries replace outlines traced from parcels.
 
 ### Managing users
 
@@ -143,14 +143,16 @@ The Tax Map is where parcels are viewed and, later, drawn and edited.
 Tick or untick a layer to show or hide it.
 
 - **Parcels** appear when you zoom in to street level (zoom 17 or closer); further out, the map says *Zoom in to see parcels*. Only the parcels around what you are looking at are loaded, so the map stays quick on a slow connection. The number beside the layer is how many are loaded.
-- **Barangay boundary** appears once your System Admin uploads boundaries. On your first visit the map opens framed on your barangays.
+- **City boundary** is the edge of your city or municipality: all barangay outlines merged into one.
+- **Barangay boundary** shows each barangay's outline, with its name. On your first visit the map opens framed on your barangays.
+- While some outlines are only traced from parcels, a note under the layers says so. Traced outlines follow the parcels, not the legal boundary; uploading the official file replaces them.
 - **Tax map sections**, **Buildings** and **Businesses** come in later phases.
 
 **Base map:** choose **Street** (OpenStreetMap) or **None**. **Satellite** waits on the imagery licence.
 
 ### Colour by
 
-- **Class:** colour by classification (Residential, Commercial and so on).
+- **Class:** colour by classification (Residential, Commercial and so on). Parcels not classified yet, such as those brought over from the old GIS app, are grey.
 - **Assessment:** Assessed, For appraisal, Unassessed, Draft.
 - **Tax status:** Paid, Unpaid, Delinquent. Shown only to Assessors and the Treasurer.
 
@@ -207,7 +209,7 @@ On a slow connection, turn on **Low-bandwidth mode** to hide parcel labels and t
 The parcel registry as a table: PIN, barangay, lot and block, declared owner, class, mapped area, assessment status and (for Assessors and the Treasurer) tax status. The most recently changed parcels come first.
 
 - Type in the search box to filter by PIN, owner, lot or title number.
-- Use the **barangay**, **class** and **status** lists to narrow the list.
+- Use the **barangay**, **class** and **status** lists to narrow the list. Choose **Not classified** in the class list to find parcels that still need a class. Their remarks may explain more, e.g. which PIN a parcel shared in the old system.
 - The first 50 parcels are shown; **Show 50 more** loads the next ones.
 - Select a row (or press Enter on it) to open that parcel on the Tax Map.
 - **Export** (Coming) saves the filtered list as GeoJSON, Shapefile, KML, CSV or Excel.

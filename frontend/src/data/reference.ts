@@ -29,6 +29,8 @@ export interface Barangay {
   coverage: number
   /** Whether the barangay boundary has been uploaded. */
   hasBoundary: boolean
+  /** 'uploaded' (official file) or 'traced' (provisional, drawn from parcels). */
+  boundarySource: 'uploaded' | 'traced' | null
 }
 
 /** Profile of the signed-in user's LGU. Null fields are not yet configured. */
@@ -44,6 +46,10 @@ export interface LguProfile {
   /** Temporary link to the uploaded logo. */
   logoUrl: string | null
 }
+
+/** Label and map colour for parcels with no class yet, e.g. imported from an older system. */
+export const NOT_CLASSIFIED = 'Not classified'
+export const UNCLASSIFIED_COLOR = '#DDDDDD'
 
 /**
  * Standard real property classifications and their default map colours.

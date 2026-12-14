@@ -19,6 +19,8 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property MultiPolygon|null $geom
  * @property float|null $area_sqm
  * @property float|null $titled_area_sqm
+ * @property string|null $classification
+ * @property string|null $source_ref
  */
 class Parcel extends Model implements Auditable
 {
