@@ -261,6 +261,11 @@ async function applyTiles() {
       vectorTileLayerStyles: { parcels: (p: TileParcel) => tileStyle(p) },
       getFeatureId: (f: { properties: TileParcel }) => f.properties.id,
     } as unknown as L.VectorGrid.ProtobufOptions) as unknown as L.GridLayer & { redraw(): unknown }
+    // Tiles exist only at whole zooms. Leaflet's GridLayer.redraw() takes the map's zoom as is,
+    // so with zoomSnap 0.25 a redraw at 14.25 asked for /14.25/x/y.mvt (404): round it here.
+    const grid = parcelTiles as unknown as { _clampZoom(z: number): number }
+    const clampZoom = grid._clampZoom.bind(grid)
+    grid._clampZoom = (z) => clampZoom(Math.round(z))
     parcelTiles.on('click', (e: L.LeafletEvent & { layer?: { properties?: TileParcel } }) => {
       const id = e.layer?.properties?.id
       if (id && tools.tool.value === 'select') store.select(id)
