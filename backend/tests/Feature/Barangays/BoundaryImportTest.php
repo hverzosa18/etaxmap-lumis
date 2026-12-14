@@ -162,8 +162,12 @@ it('lets the admin fix matches, refuses to use a barangay twice, and saves bound
         ['feature_id' => $features['Nowhere']['id'], 'barangay_id' => $isabelita],
     ]])->assertOk()->assertJsonPath('data.matched_count', 3);
 
+    // Greenhills had a traced outline: the upload replaces it, and it is kept as an earlier version.
+    DB::update("update barangays set boundary = ST_Multi(ST_GeomFromText('POLYGON((121.05 14.60, 121.051 14.60, 121.051 14.601, 121.05 14.601, 121.05 14.60))', 4326)), boundary_source = 'traced' where id = ?", [$greenhills]);
     $this->actingAs($this->admin)->postJson("/api/boundary-imports/{$import['id']}/save")
         ->assertOk()->assertJsonPath('data.saved_count', 3)->assertJsonPath('data.status', 'saved');
+    expect(DB::table('barangay_boundary_versions')->get(['barangay_id', 'boundary_source', 'replaced_how', 'reason'])->map(fn ($v) => (array) $v)->all())
+        ->toBe([['barangay_id' => $greenhills, 'boundary_source' => 'traced', 'replaced_how' => 'uploaded', 'reason' => 'brgy.geojson']]);
 
     expect(Barangay::whereNotNull('boundary')->pluck('name')->sort()->values()->all())
         ->toBe(['Addition Hills', 'Greenhills', 'Isabelita'])

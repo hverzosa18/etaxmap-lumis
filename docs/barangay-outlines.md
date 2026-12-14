@@ -6,14 +6,42 @@ The Tax Map has two boundary layers:
 - **City boundary** (solid dark): the barangay outlines merged into one shape, worked out on
   request. It is not stored, so it changes as soon as a barangay outline changes.
 
-A barangay outline comes from one of two places. `barangays.boundary_source` records which.
+A barangay outline comes from one of three places. `barangays.boundary_source` records which.
 
 | Source | How | Shown as |
 |---|---|---|
 | `uploaded` | The official boundary file (Shapefile or GeoJSON), uploaded under **LGU Settings → Barangays → Upload boundaries** | Uploaded |
 | `traced` | `php artisan barangays:trace-outlines`, which draws outlines from the parcels | Traced (provisional), plus a note under the map's layer list |
+| `drawn` | Edited on the Tax Map by a System Admin (see below) | Edited on map |
 
-An upload always replaces a traced outline. Tracing never replaces an uploaded one.
+An upload replaces any outline. Tracing replaces only traced outlines (with `--replace`), never
+an uploaded or edited one. Every outline that is replaced, by an edit or by an upload, is kept
+in `barangay_boundary_versions` with who replaced it, how and why.
+
+## Editing an outline on the map
+
+For a small correction (one corner, a shared edge along a creek), a System Admin can edit the
+outline on the Tax Map instead of uploading a file:
+
+1. In **LGU Settings → Barangays**, select **Edit outline** (or **Draw outline** for a barangay
+   without one). The Tax Map opens with the outline ready to edit.
+2. Drag a corner to move it, drag a midpoint to add one, right-click a corner to remove it.
+   Ctrl+Z undoes. Corners snap to parcels and to the neighbouring barangays' outlines, so a
+   shared edge can be followed exactly.
+3. Type the reason for the change, e.g. the survey or agreement it follows, and select
+   **Save outline**.
+4. If the new outline overlaps a neighbouring barangay (by more than 1 m²) or leaves some of
+   the barangay's parcels outside, nothing is saved yet: the overlap is shown in red with the
+   number of parcels left outside. Adjust the outline, or select **Save anyway**.
+
+The barangay layer and the city outline follow at once. The change is in the audit log
+(`boundary_updated`, with the reason). **Earlier outlines** in the same card lists the outlines
+it replaced: **Show** draws one on the map, **Bring back** loads it into the editor to save
+again. Only System Admins can edit outlines (`barangays.manage`); others can view them.
+
+A barangay boundary is a legal limit. Edit an official (uploaded) outline only to match a
+corrected official boundary or a settled boundary agreement; for wholesale changes, upload the
+official file instead.
 
 ## Tracing outlines from parcels
 
@@ -69,7 +97,7 @@ legal boundaries.
 2. Under **LGU Settings → Barangays → Upload boundaries**, upload the zipped Shapefile or
    GeoJSON. Check the matches and save (see the user guide).
 3. Uploaded barangays show as **Uploaded**. The **City boundary** stops being provisional once
-   every barangay has an uploaded outline.
+   no barangay has a traced outline left (uploaded or edited ones both count).
 
 ## Tax map sections and PIN codes (plan Week 7)
 

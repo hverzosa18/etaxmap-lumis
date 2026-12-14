@@ -17,7 +17,7 @@ import type { LineString, MultiPolygon, Polygon, Position } from 'geojson'
 import { formatArea, formatLength, lineLength, metresPerPixel, polygonArea } from '@/lib/geometry'
 import type { Overlaps } from '@/lib/parcels'
 
-export type Tool = 'select' | 'draw' | 'edit' | 'measure' | 'split' | 'merge' | 'section'
+export type Tool = 'select' | 'draw' | 'edit' | 'measure' | 'split' | 'merge' | 'section' | 'boundary'
 export type Shape = Polygon | MultiPolygon
 
 export interface Measurement {
@@ -158,7 +158,7 @@ export function useMapTools() {
   function onCreate(e: { layer: L.Layer; shape: string }) {
     if (measuring) return finishMeasure(e.layer as L.Polyline)
     if (tool.value === 'split') return addLine(e.layer as L.Polyline)
-    if (tool.value !== 'draw' && tool.value !== 'section') return
+    if (tool.value !== 'draw' && tool.value !== 'section' && tool.value !== 'boundary') return
     groups.work.removeLayer(e.layer)
     const geometry = toShape(e.layer as L.Polygon)
     history.value = [geometry]
@@ -260,9 +260,9 @@ export function useMapTools() {
 
   // ------------------------------------------------------------ section outlines (Day 39)
   /** Draw a section's outline, or edit the one it has. */
-  function startSection(geometry: Shape | null) {
+  function startSection(geometry: Shape | null, kind: 'section' | 'boundary' = 'section') {
     stop()
-    tool.value = 'section'
+    tool.value = kind
     if (geometry) {
       history.value = [geometry]
       mount(geometry)
@@ -271,6 +271,19 @@ export function useMapTools() {
       map?.pm.setGlobalOptions({ ...pmOptions(), layerGroup: groups.work })
       map?.pm.enableDraw('Polygon', pmOptions())
     }
+  }
+
+  /** Draw or correct a barangay's outline: the same editing as a section's (drag, add, remove corners). */
+  function startBoundary(geometry: Shape | null) {
+    startSection(geometry, 'boundary')
+  }
+
+  /** Replace the shape being edited, as one more undoable step (e.g. an earlier outline brought back). */
+  function load(geometry: Shape) {
+    if (!layer) history.value = []
+    history.value = [...history.value, geometry]
+    map?.pm.disableDraw()
+    mount(geometry)
   }
 
   function undo() {
@@ -364,7 +377,7 @@ export function useMapTools() {
     tool, snapping, snapMetres, shape, canUndo, moving, measurements, live, lines,
     attach, detach, applySnapping, startDraw, startEdit, startMeasure, stop, undo, toggleMove, frame,
     showOverlaps, showEarlier, clearMeasurements,
-    startSplit, undoLine, startMerge, showTargets, showPreview, startSection,
+    startSplit, undoLine, startMerge, showTargets, showPreview, startSection, startBoundary, load,
   }
 }
 

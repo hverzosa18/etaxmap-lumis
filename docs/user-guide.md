@@ -104,6 +104,17 @@ Select **Save changes** to keep your edits, or **Discard** to drop them. If some
 
 The boundaries then appear on the Tax Map's **Barangay boundary** layer. Uploaded boundaries replace outlines traced from parcels.
 
+### Correcting a barangay outline on the map
+
+For a small correction, a System Admin can edit an outline instead of uploading a file.
+
+1. In **Barangays**, select **Edit outline** next to the barangay. The Tax Map opens with its outline ready to edit.
+2. Drag a corner to move it, drag a midpoint to add one, or right-click a corner to remove it. Ctrl+Z undoes. Corners snap to parcels and to the neighbouring barangays.
+3. Type the reason for the change and select **Save outline**.
+4. If the outline overlaps a neighbouring barangay or leaves some of the barangay's parcels outside, eTaxMap shows this first. Adjust the outline, or select **Save anyway**.
+
+The outline it replaces is kept under **Earlier outlines**, where you can show it on the map or bring it back. Every change is in the audit log with its reason.
+
 ### Managing users
 
 - **Add user:** enter the person's name, a username (lower-case letters, numbers, dots or dashes), email and role. eTaxMap suggests a strong initial password; it is shown **once** after saving. Give it to the person privately.

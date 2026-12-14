@@ -30,7 +30,7 @@ export interface Barangay {
   /** Whether the barangay boundary has been uploaded. */
   hasBoundary: boolean
   /** 'uploaded' (official file) or 'traced' (provisional, drawn from parcels). */
-  boundarySource: 'uploaded' | 'traced' | null
+  boundarySource: 'uploaded' | 'traced' | 'drawn' | null
 }
 
 /** Profile of the signed-in user's LGU. Null fields are not yet configured. */

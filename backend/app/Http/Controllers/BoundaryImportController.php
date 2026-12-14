@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Gis\BarangayBoundaries;
 use App\Jobs\ProcessBoundaryImport;
 use App\Models\Barangay;
 use App\Models\BoundaryImport;
@@ -131,6 +132,8 @@ class BoundaryImportController extends Controller
 
         DB::transaction(function () use ($matched, $boundaryImport, $request) {
             $had = Barangay::whereIn('id', $matched->pluck('barangay_id'))->whereNotNull('boundary')->pluck('id')->flip();
+            // The outlines replaced are kept, so an upload can be looked at and undone.
+            BarangayBoundaries::keepVersions($had->keys()->map(fn ($id) => (int) $id)->values()->all(), $request->user(), 'uploaded', $boundaryImport->original_name);
             DB::update(<<<'SQL'
                 UPDATE barangays b SET boundary = f.geom, boundary_source = 'uploaded', updated_at = now()
                 FROM boundary_import_features f

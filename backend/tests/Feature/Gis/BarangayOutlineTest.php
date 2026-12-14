@@ -74,7 +74,7 @@ it('keeps uploaded boundaries and only re-traces with --replace', function () {
     DB::update("update barangays set boundary = ST_Multi(ST_Buffer(ST_SetSRID(ST_MakePoint(121.03, 14.60), 4326), 0.0005)), boundary_source = 'uploaded' where id = ?", [$this->west->id]);
     $uploaded = DB::scalar('select ST_AsText(boundary) from barangays where id = ?', [$this->west->id]);
 
-    $this->artisan('barangays:trace-outlines')->expectsOutputToContain('Batis has an uploaded boundary, which is kept')->assertSuccessful();
+    $this->artisan('barangays:trace-outlines')->expectsOutputToContain('Batis has an official or edited boundary, which is kept')->assertSuccessful();
     $this->artisan('barangays:trace-outlines')->expectsOutputToContain('Tibagan already has a traced outline')->assertSuccessful();
     $this->artisan('barangays:trace-outlines', ['--replace' => true])->expectsOutputToContain('1 barangay outlines traced')->assertSuccessful();
 

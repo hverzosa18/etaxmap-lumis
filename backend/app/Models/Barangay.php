@@ -9,6 +9,7 @@ use OwenIt\Auditing\Contracts\Auditable;
 
 /**
  * @property array<string, string>|null $pin_codes
+ * @property string|null $boundary_source uploaded (official file), traced (from parcels) or drawn (edited on the map)
  */
 class Barangay extends Model implements Auditable
 {

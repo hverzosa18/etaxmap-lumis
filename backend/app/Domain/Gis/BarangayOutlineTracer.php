@@ -134,7 +134,7 @@ class BarangayOutlineTracer
                 if ($row->had && ($row->source !== 'traced' || ! $replace)) {
                     $skipped[] = $row->name.($row->source === 'traced'
                         ? ' already has a traced outline (use --replace to trace it again)'
-                        : ' has an uploaded boundary, which is kept');
+                        : ' has an official or edited boundary, which is kept');
 
                     continue;
                 }

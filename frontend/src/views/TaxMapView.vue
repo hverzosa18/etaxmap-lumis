@@ -4,7 +4,7 @@ import L from 'leaflet'
 import type { Feature, MultiPolygon } from 'geojson'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { fetchBarangayBoundaries, fetchLguOutline } from '@/lib/api'
+import { fetchBarangayBoundaries, fetchBarangayOutline, fetchLguOutline, type BarangayOutline } from '@/lib/api'
 import { assessLabel, fetchParcel, fetchSection, fetchSectionMap, listParcels, taxLabel, type ApiParcel, type ApiSection, type ParcelMapProps } from '@/lib/parcels'
 import { formatLength } from '@/lib/geometry'
 import { fetchMapSources, listScans } from '@/lib/scans'
@@ -19,6 +19,7 @@ import MeasureCard from '@/components/map/MeasureCard.vue'
 import SplitCard from '@/components/map/SplitCard.vue'
 import MergeCard from '@/components/map/MergeCard.vue'
 import SectionCard from '@/components/map/SectionCard.vue'
+import BarangayOutlineCard from '@/components/map/BarangayOutlineCard.vue'
 import PrintDialog from '@/components/map/PrintDialog.vue'
 import { CLASSIFICATIONS, DEFAULT_MAP_COLORS, DEFAULT_MAP_VIEW, NOT_CLASSIFIED, UNCLASSIFIED_COLOR, type ColorBy } from '@/data/reference'
 import { useParcelStore } from '@/stores/parcels'
@@ -107,6 +108,7 @@ watch(
     if (t !== 'edit' && t !== 'split') editing.value = null
     if (t !== 'merge') picked.value = []
     if (t !== 'section') sectionEditing.value = null
+    if (t !== 'boundary') outlineEditing.value = null
     restyleAll()
   },
 )
@@ -492,6 +494,7 @@ onMounted(() => {
   tools.attach(map)
   if (store.focusId) zoomTo(store.focusId)
   openSectionFromRoute()
+  openOutlineFromRoute()
   applyScans()
   openScanFromRoute() // the scan list may already be loaded, so the watcher would not fire
 })
@@ -534,7 +537,9 @@ function drawBarangays() {
     snapIgnore: true,
     style: { color: '#B42318', weight: 2, dashArray: '6 4', fill: false },
     // A label at each barangay's centre: a text node, never HTML, as names are edited by users.
-    onEachFeature: (f: Feature<MultiPolygon, { name: string }>, l) => {
+    onEachFeature: (f: Feature<MultiPolygon, { id: number; name: string }>, l) => {
+      // While a barangay's outline is edited, its neighbours' outlines can be snapped to.
+      if (outlineEditing.value && f.properties.id !== outlineEditing.value.id) (l.options as { snapIgnore?: boolean }).snapIgnore = false
       const label = document.createElement('span')
       label.textContent = f.properties.name
       groups.brgy.addLayer(
@@ -627,6 +632,33 @@ function closeSection() {
 function onSectionSaved() {
   closeSection()
   sectionMap.refetch()
+}
+
+/** Barangay Settings opens a barangay's outline for editing here: /tax-map?outline=ID (System Admins). */
+const outlineEditing = ref<BarangayOutline | null>(null)
+const canEditOutlines = computed(() => session.can('barangays.manage'))
+async function openOutlineFromRoute() {
+  const id = Number(route.query.outline)
+  if (!id || !map) return
+  if (!canEditOutlines.value) {
+    toast.show('Barangay outlines are changed by System Admins')
+    return router.replace({ query: { ...route.query, outline: undefined } })
+  }
+  visible.brgy = true
+  try {
+    const outline = await fetchBarangayOutline(id)
+    if (outline.geometry) map.fitBounds(L.geoJSON(outline.geometry).getBounds(), { padding: [40, 40] })
+    tools.startBoundary(outline.geometry ?? null)
+    outlineEditing.value = outline
+  } catch {
+    toast.show('That barangay could not be loaded')
+  }
+}
+watch(() => route.query.outline, openOutlineFromRoute)
+watch(outlineEditing, drawBarangays)
+function closeOutline() {
+  tools.stop()
+  if (route.query.outline) router.replace({ query: { ...route.query, outline: undefined } })
 }
 
 // Whether the LGU has any parcels at all, for the empty state.
@@ -776,6 +808,7 @@ function onSaved() {
       <SplitCard v-if="tools.tool.value === 'split' && editing" :key="editing.id" :tools="tools" :parcel="editing" @saved="onSplit" />
       <MergeCard v-if="tools.tool.value === 'merge'" :tools="tools" :picked="picked" :loading="picking" @remove="pick" @saved="onMerged" />
       <SectionCard v-if="tools.tool.value === 'section' && sectionEditing" :key="sectionEditing.id" :tools="tools" :section="sectionEditing" @saved="onSectionSaved" @close="closeSection" />
+      <BarangayOutlineCard v-if="tools.tool.value === 'boundary' && outlineEditing" :key="outlineEditing.id" :tools="tools" :outline="outlineEditing" @saved="closeOutline" @close="closeOutline" />
       <div v-if="anyParcels.data.value === false" class="ov nodata">
         <b>No parcels on the map yet</b>
         <span class="mute">Parcels appear here once your tax map is imported or drawn.</span>

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\BarangayBoundaryController;
 use App\Http\Controllers\BarangayController;
 use App\Http\Controllers\BoundaryImportController;
 use App\Http\Controllers\HealthController;
@@ -42,6 +43,9 @@ Route::middleware(['auth:sanctum', ResolveLgu::class])->group(function () {
     Route::post('/barangays', [BarangayController::class, 'store'])->name('barangays.store');
     Route::get('/barangays/{barangay}', [BarangayController::class, 'show'])->whereNumber('barangay')->name('barangays.show');
     Route::patch('/barangays/{barangay}', [BarangayController::class, 'update'])->whereNumber('barangay')->name('barangays.update');
+    // A barangay's outline edited on the Tax Map, with its earlier outlines.
+    Route::get('/barangays/{barangay}/boundary', [BarangayBoundaryController::class, 'show'])->whereNumber('barangay')->name('barangays.boundary.show');
+    Route::put('/barangays/{barangay}/boundary', [BarangayBoundaryController::class, 'update'])->whereNumber('barangay')->name('barangays.boundary.update');
 
     // Barangay boundary uploads (plan Day 14).
     Route::get('/boundary-imports', [BoundaryImportController::class, 'index'])->name('boundary-imports.index');

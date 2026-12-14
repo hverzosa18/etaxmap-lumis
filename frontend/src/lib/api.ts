@@ -126,8 +126,7 @@ export interface ApiBarangay {
   psgc_code: string | null
   correspondence_code: string | null
   has_boundary: boolean
-  /** 'uploaded' (official file) or 'traced' (provisional, drawn from parcels); null without a boundary. */
-  boundary_source: 'uploaded' | 'traced' | null
+  boundary_source: BoundarySource
   parcels: number
   parcels_without_pin: number
   parcels_without_geometry: number
@@ -291,6 +290,50 @@ export async function fetchBarangayBoundaries() {
 }
 
 /** The LGU's outline: its barangay boundaries merged. Geometry is null until one has a boundary. */
+/** 'uploaded' (official file), 'traced' (provisional, from parcels) or 'drawn' (edited on the map); null without a boundary. */
+export type BoundarySource = 'uploaded' | 'traced' | 'drawn' | null
+
+/** An earlier outline of a barangay, kept when it was edited on the map or replaced by an upload. */
+export interface BoundaryVersion {
+  id: number
+  boundary_source: BoundarySource
+  replaced_how: 'drawn' | 'uploaded' | 'restored'
+  replaced_by: string | null
+  reason: string | null
+  replaced_at: string | null
+  area_ha: number
+  geometry: MultiPolygon
+}
+
+export interface BarangayOutline {
+  id: number
+  name: string
+  boundary_source: BoundarySource
+  geometry: MultiPolygon | null
+  area_ha: number | null
+  versions: BoundaryVersion[]
+}
+
+/** What a changed outline would do, returned instead of saving until the user confirms. */
+export interface OutlineCheck {
+  overlaps: { barangay: string; overlap_sqm: number; geometry: Polygon | MultiPolygon }[]
+  parcels_outside: number
+  sample_pins: string[]
+  area_ha: number
+  change_ha: number
+}
+
+export async function fetchBarangayOutline(id: number) {
+  return (await api.get<{ data: BarangayOutline }>(`/barangays/${id}/boundary`)).data.data
+}
+
+export async function saveBarangayOutline(
+  id: number,
+  body: { geometry: Polygon | MultiPolygon; reason?: string | null; accept_warnings?: boolean; restored?: boolean },
+) {
+  return (await api.put<{ data: BarangayOutline }>(`/barangays/${id}/boundary`, body)).data.data
+}
+
 export async function fetchLguOutline() {
   return (await api.get<Feature<MultiPolygon | null, { name: string | null; barangays: number; provisional: boolean }>>('/barangays/outline')).data
 }
