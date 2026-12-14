@@ -2,6 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import axios from 'axios'
 import { useQueryClient } from '@tanstack/vue-query'
+import type { MultiPolygon, Polygon } from 'geojson'
+import SimplifyCorners from './SimplifyCorners.vue'
 import type { MapTools } from '@/composables/useMapTools'
 import { errorMessage, saveBarangayOutline, type BarangayOutline, type BoundaryVersion, type OutlineCheck } from '@/lib/api'
 import { formatArea, polygonArea } from '@/lib/geometry'
@@ -13,7 +15,7 @@ import { useToastStore } from '@/stores/toast'
  * legal limit: the change needs a reason, overlaps with neighbours and parcels left outside are
  * shown before saving, and the outline it replaces is kept and can be brought back.
  */
-const props = defineProps<{ tools: MapTools; outline: BarangayOutline }>()
+const props = defineProps<{ tools: MapTools; outline: BarangayOutline; neighbours?: (Polygon | MultiPolygon)[] }>()
 const emit = defineEmits<{ saved: [outline: BarangayOutline]; close: [] }>()
 const toast = useToastStore()
 const queryClient = useQueryClient()
@@ -109,6 +111,7 @@ const how = { drawn: 'edited on the map', uploaded: 'replaced by an upload', res
     <p v-if="shape" class="small">
       {{ formatArea(polygonArea(shape)) }}<template v-if="outline.area_ha !== null"> · was {{ outline.area_ha.toLocaleString('en-PH') }} ha</template>
     </p>
+    <SimplifyCorners v-if="shape" :tools="tools" :neighbours="neighbours" />
 
     <label class="f">
       Reason for the change

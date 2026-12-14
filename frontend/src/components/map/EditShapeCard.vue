@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import type { MultiPolygon, Polygon } from 'geojson'
 import OverlapList from './OverlapList.vue'
+import SimplifyCorners from './SimplifyCorners.vue'
 import type { MapTools } from '@/composables/useMapTools'
 import { useShapeCheck } from '@/composables/useShapeCheck'
 import { errorMessage } from '@/lib/api'
@@ -11,7 +13,7 @@ import { useSessionStore } from '@/stores/session'
 import { useToastStore } from '@/stores/toast'
 
 /** Changing a parcel's shape (plan Day 32): corners, moving, undo, earlier shapes, delete a draft. */
-const props = defineProps<{ tools: MapTools; parcel: ApiParcel }>()
+const props = defineProps<{ tools: MapTools; parcel: ApiParcel; neighbours?: (Polygon | MultiPolygon)[] }>()
 const emit = defineEmits<{ saved: [parcel: ApiParcel]; deleted: [id: number] }>()
 
 const toast = useToastStore()
@@ -84,6 +86,7 @@ async function remove() {
       {{ now !== null ? formatArea(now) : '' }}<template v-if="before !== null && changed"> (was {{ formatArea(before) }})</template>
       · perimeter {{ formatLength(perimeter(shape)) }}
     </p>
+    <SimplifyCorners v-if="shape && !tools.moving.value" :tools="tools" :neighbours="neighbours" />
     <div class="acts">
       <button class="btn" :aria-pressed="tools.moving.value" @click="tools.toggleMove()">{{ tools.moving.value ? 'Edit corners' : 'Move shape' }}</button>
       <button class="btn" :disabled="!changed" @click="tools.undo()">Undo</button>

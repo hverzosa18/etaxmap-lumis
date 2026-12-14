@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
+import type { MultiPolygon, Polygon } from 'geojson'
+import SimplifyCorners from './SimplifyCorners.vue'
 import type { MapTools } from '@/composables/useMapTools'
 import { errorMessage } from '@/lib/api'
 import { formatArea, polygonArea } from '@/lib/geometry'
@@ -8,7 +10,7 @@ import { updateSection, type ApiSection } from '@/lib/parcels'
 import { useToastStore } from '@/stores/toast'
 
 /** Drawing or correcting a tax map section's outline (plan Day 39). */
-const props = defineProps<{ tools: MapTools; section: ApiSection }>()
+const props = defineProps<{ tools: MapTools; section: ApiSection; neighbours?: (Polygon | MultiPolygon)[] }>()
 const emit = defineEmits<{ saved: [section: ApiSection]; close: [] }>()
 const toast = useToastStore()
 const queryClient = useQueryClient()
@@ -45,6 +47,7 @@ async function save() {
     </p>
     <p v-if="section.boundary_source === 'traced'" class="small">This outline was traced from parcels. Saving makes it a drawn outline, kept when sections are traced again.</p>
     <p v-if="shape" class="small">{{ formatArea(polygonArea(shape)) }}</p>
+    <SimplifyCorners v-if="shape" :tools="tools" :neighbours="neighbours" />
     <div class="acts">
       <button class="btn p" :disabled="!changed || saving" @click="save">{{ saving ? 'Saving…' : 'Save outline' }}</button>
       <button class="btn" :disabled="!tools.canUndo.value" @click="tools.undo()">Undo</button>

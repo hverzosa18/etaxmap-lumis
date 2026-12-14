@@ -664,6 +664,14 @@ async function openOutlineFromRoute() {
 }
 watch(() => route.query.outline, openOutlineFromRoute)
 watch(outlineEditing, drawBarangays)
+/** Shapes whose edges the Simplify corners button keeps corners on, so shared edges stay matched. */
+const parcelNeighbours = computed(() => features.value.filter((f) => f.properties.id !== editing.value?.id && f.geometry).map((f) => f.geometry))
+const barangayShapes = (except?: number) => (boundaries.data.value?.features ?? []).filter((f) => f.properties.id !== except).map((f) => f.geometry)
+const outlineNeighbours = computed(() => barangayShapes(outlineEditing.value?.id))
+const sectionNeighbours = computed(() => [
+  ...(sectionMap.data.value?.features ?? []).filter((f) => f.properties.id !== sectionEditing.value?.id).map((f) => f.geometry),
+  ...barangayShapes(),
+])
 function closeOutline() {
   tools.stop()
   if (route.query.outline) router.replace({ query: { ...route.query, outline: undefined } })
@@ -811,12 +819,12 @@ function onSaved() {
         <template v-else>Select mode · click a parcel to view its details</template>
       </div>
       <DrawParcelCard v-if="tools.tool.value === 'draw'" :tools="tools" @saved="onDrawn" />
-      <EditShapeCard v-if="tools.tool.value === 'edit' && editing" :key="editing.id" :tools="tools" :parcel="editing" @saved="onShapeSaved" @deleted="onDeleted" />
+      <EditShapeCard v-if="tools.tool.value === 'edit' && editing" :key="editing.id" :tools="tools" :parcel="editing" :neighbours="parcelNeighbours" @saved="onShapeSaved" @deleted="onDeleted" />
       <MeasureCard v-if="tools.tool.value === 'measure'" :tools="tools" />
       <SplitCard v-if="tools.tool.value === 'split' && editing" :key="editing.id" :tools="tools" :parcel="editing" @saved="onSplit" />
       <MergeCard v-if="tools.tool.value === 'merge'" :tools="tools" :picked="picked" :loading="picking" @remove="pick" @saved="onMerged" />
-      <SectionCard v-if="tools.tool.value === 'section' && sectionEditing" :key="sectionEditing.id" :tools="tools" :section="sectionEditing" @saved="onSectionSaved" @close="closeSection" />
-      <BarangayOutlineCard v-if="tools.tool.value === 'boundary' && outlineEditing" :key="outlineEditing.id" :tools="tools" :outline="outlineEditing" @saved="closeOutline" @close="closeOutline" />
+      <SectionCard v-if="tools.tool.value === 'section' && sectionEditing" :key="sectionEditing.id" :tools="tools" :section="sectionEditing" :neighbours="sectionNeighbours" @saved="onSectionSaved" @close="closeSection" />
+      <BarangayOutlineCard v-if="tools.tool.value === 'boundary' && outlineEditing" :key="outlineEditing.id" :tools="tools" :outline="outlineEditing" :neighbours="outlineNeighbours" @saved="closeOutline" @close="closeOutline" />
       <div v-if="anyParcels.data.value === false" class="ov nodata">
         <b>No parcels on the map yet</b>
         <span class="mute">Parcels appear here once your tax map is imported or drawn.</span>

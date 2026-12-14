@@ -27,7 +27,9 @@ outline on the Tax Map instead of uploading a file:
    without one). The Tax Map opens with the outline ready to edit.
 2. Drag a corner to move it, drag a midpoint to add one, right-click a corner to remove it.
    Ctrl+Z undoes. Corners snap to parcels and to the neighbouring barangays' outlines, so a
-   shared edge can be followed exactly.
+   shared edge can be followed exactly. **Simplify corners** removes the corners within the
+   chosen distance (0.25 to 5 m) of the outline in one step, keeping those on a neighbour's
+   edge; the same button is in the parcel and section editors.
 3. Type the reason for the change, e.g. the survey or agreement it follows, and select
    **Save outline**.
 4. If the new outline overlaps a neighbouring barangay (by more than 1 m²) or leaves some of
