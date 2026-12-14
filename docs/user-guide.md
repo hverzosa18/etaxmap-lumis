@@ -191,6 +191,16 @@ Every save is recorded with your name and the time. To change a parcel's shape, 
 
 **Retired parcels.** A parcel replaced by a split or merge stays on record with its PIN, marked **Retired**, with links to the parcels that replaced it. It is read-only and no longer on the map. Parcels made by a split or merge link back to where they came from.
 
+### Printing the map
+
+**Print** (top right of the map) makes a PDF map sheet of the area on screen:
+
+1. Move and zoom the map to the area to print.
+2. Choose **Print**, then the **paper** (A3, A4, long bond or letter), **orientation** and **scale**. *Fit the area on screen* picks the standard scale (1:500, 1:1,000, 1:2,500 and so on) at which everything on screen fits the sheet; or choose one yourself. Give the sheet a title if you like.
+3. Choose **Print to PDF**. After a few seconds the PDF is saved to your computer.
+
+The sheet has the parcels coloured as on the map (by class, assessment or, for Assessors and the Treasurer, tax status), parcel numbers where they fit, barangay boundaries and names, tax map sections, and a title block with your LGU's name and logo, the scale, a north arrow, a scale bar, the legend with counts, the date and who printed it. **Print the PDF at actual size (100%)**, not "fit to page", or the scale will not be true. The sheet is for tax mapping and reference only; it is not a survey plan.
+
 ### Low-bandwidth mode
 
 On a slow connection, turn on **Low-bandwidth mode**. The map then asks for simpler parcel shapes (still accurate to a couple of screen pixels), and hides parcel labels, the base map, scanned maps and the roads layer. Editing a parcel always uses its full shape. The setting is remembered on this computer or tablet. Parcel numbers (the last three digits of the PIN) appear on each parcel when you zoom in very close, when low-bandwidth mode is off.

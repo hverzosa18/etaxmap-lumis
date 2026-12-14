@@ -6,6 +6,7 @@ use App\Http\Controllers\BoundaryImportController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\Lgu\LguController;
 use App\Http\Controllers\Lgu\UserController;
+use App\Http\Controllers\MapPrintController;
 use App\Http\Controllers\MapScanController;
 use App\Http\Controllers\MapSourceController;
 use App\Http\Controllers\OwnerController;
@@ -63,6 +64,7 @@ Route::middleware(['auth:sanctum', ResolveLgu::class])->group(function () {
     Route::get('/parcels/map', ParcelMapController::class)->name('parcels.map');
     Route::get('/tiles/parcels/{z}/{x}/{y}.mvt', ParcelTileController::class)->whereNumber(['z', 'x', 'y'])
         ->withoutMiddleware('throttle:api')->middleware('throttle:tiles')->name('tiles.parcels');
+    Route::post('/prints/tax-map', MapPrintController::class)->middleware('throttle:prints')->name('prints.tax-map');
     Route::get('/parcels/by-pin/{pin}', [ParcelController::class, 'byPin'])->name('parcels.by-pin');
     Route::post('/parcels', [ParcelController::class, 'store'])->name('parcels.store');
     // Drawing tools (plan Days 32 and 34).

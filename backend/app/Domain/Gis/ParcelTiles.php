@@ -53,16 +53,19 @@ class ParcelTiles
         // Parcels smaller than about a pixel are left out of zoomed-out tiles.
         $minArea = $z < 16 ? (156543.03 / 2 ** $z) ** 2 : 0;
         $result = DB::selectOne(<<<SQL
-            with bounds as (select ST_TileEnvelope(?, ?, ?) as env, ST_Transform(ST_TileEnvelope(?, ?, ?), 4326) as env4326),
+            with bounds as (select ST_TileEnvelope(?, ?, ?) as env),
             shapes as (
                 select p.id, p.pin is not null as has_pin, p.classification, p.assessment_status {$tax},
                        ST_AsMVTGeom(ST_Transform(p.geom, 3857), bounds.env, 4096, 64, true) as geom
-                from parcels p, bounds
+                from bounds
+                -- The spatial index, despite row-level security (migration 2026_12_29_000100).
+                cross join lateral app_parcel_ids_in_box(?, ST_Transform(bounds.env, 4326)) as hit(id)
+                join parcels p on p.id = hit.id
                 where p.lgu_id = ? and p.retired_at is null and p.geom is not null
-                  and p.geom && bounds.env4326 and coalesce(p.area_sqm, 0) >= ?
+                  and coalesce(p.area_sqm, 0) >= ?
             )
             select ST_AsMVT(shapes, 'parcels', 4096, 'geom', 'id') as tile from shapes where geom is not null
-            SQL, [$z, $x, $y, $z, $x, $y, $lguId, $minArea]);
+            SQL, [$z, $x, $y, $lguId, $lguId, $minArea]);
         $tile = $result?->tile;
 
         return is_resource($tile) ? (string) stream_get_contents($tile) : (string) $tile;

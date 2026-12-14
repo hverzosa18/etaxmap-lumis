@@ -58,11 +58,12 @@ class ParcelListQuery
             AllowedFilter::callback('q', function (Builder $q, $value) {
                 $term = mb_strtolower(trim((string) $value));
                 $like = '%'.addcslashes($term, '%_\\').'%';
-                $q->where(fn (Builder $w) => $w
-                    ->where('pin', 'like', addcslashes($term, '%_\\').'%')
-                    ->orWhereRaw('lower(lot_no) like ?', [$like])
-                    ->orWhereRaw('lower(title_no) like ?', [$like])
-                    ->orWhereHas('owner', fn (Builder $o) => $o->whereRaw('lower(name) like ?', [$like])));
+                // PIN prefix, lot or title number, or owner name, found with their indexes despite
+                // row-level security (migration 2026_12_29_000200), in the current LGU only.
+                $q->whereIn('parcels.id', fn ($s) => $s->selectRaw(
+                    'app_parcel_ids_matching(app_current_lgu_id(), ?, ?)',
+                    [addcslashes($term, '%_\\').'%', $like],
+                ));
             }),
         ];
         if ($withTax) {

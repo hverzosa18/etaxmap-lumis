@@ -21,6 +21,7 @@ RUN apt-get update \
     && install-php-extensions pdo_pgsql pgsql redis gd exif zip intl bcmath pcntl opcache
 
 COPY infra/php/conf.d/app.ini /usr/local/etc/php/conf.d/zz-app.ini
+COPY infra/php/fpm-pool.conf /usr/local/etc/php-fpm.d/zz-pool.conf
 
 WORKDIR /var/www/html
 

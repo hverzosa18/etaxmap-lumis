@@ -39,6 +39,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(300)->by($request->user()?->id ?: $request->ip()));
         // Map tiles (plan Days 48-49): one pan fetches dozens, so they have their own allowance.
         RateLimiter::for('tiles', fn (Request $request) => Limit::perMinute(3000)->by($request->user()?->id ?: $request->ip()));
+        // Printed map sheets (plan Day 51) each take a few seconds of Chromium time.
+        RateLimiter::for('prints', fn (Request $request) => Limit::perMinute(12)->by($request->user()?->id ?: $request->ip()));
 
         // Parcel vector tiles are rebuilt after any parcel change (plan Day 49).
         ParcelTiles::watch();

@@ -19,6 +19,7 @@ import MeasureCard from '@/components/map/MeasureCard.vue'
 import SplitCard from '@/components/map/SplitCard.vue'
 import MergeCard from '@/components/map/MergeCard.vue'
 import SectionCard from '@/components/map/SectionCard.vue'
+import PrintDialog from '@/components/map/PrintDialog.vue'
 import { CLASSIFICATIONS, DEFAULT_MAP_COLORS, DEFAULT_MAP_VIEW, NOT_CLASSIFIED, UNCLASSIFIED_COLOR, type ColorBy } from '@/data/reference'
 import { useParcelStore } from '@/stores/parcels'
 import { useSessionStore } from '@/stores/session'
@@ -325,6 +326,14 @@ function applyScans() {
 // ---------------------------------------------------------------- map
 const mapEl = ref<HTMLElement | null>(null)
 let map: L.Map | undefined
+
+// ---------------------------------------------------------------- print (plan Day 51)
+const printOpen = ref(false)
+function viewBbox(): [number, number, number, number] | null {
+  if (!map) return null
+  const b = map.getBounds()
+  return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]
+}
 const groups: Record<'parcels' | 'labels' | 'brgy' | 'city' | 'sections', L.LayerGroup> = {
   city: L.layerGroup(),
   sections: L.layerGroup(),
@@ -777,6 +786,7 @@ function onSaved() {
         <button :class="{ on: baseMap === 'none' }" :aria-pressed="baseMap === 'none'" @click="pickBaseMap('none')">None</button>
         <button :class="{ on: baseMap === 'satellite', later: !sources.data.value?.satellite }" :aria-pressed="baseMap === 'satellite'" @click="pickBaseMap('satellite')">Satellite</button>
       </div>
+      <button class="ov prn" @click="printOpen = true">Print</button>
       <div class="ov legend">
         <b class="sec">{{ legendTitle }}</b>
         <div v-for="i in legend" :key="i.label"><i :style="{ background: i.color }" />{{ i.label }}<span v-if="i.count !== null" class="n">{{ i.count.toLocaleString() }}</span></div>
@@ -786,6 +796,7 @@ function onSaved() {
     </div>
 
     <ParcelPanel :parcel-id="store.selectedId" @saved="onSaved" />
+    <PrintDialog v-model:open="printOpen" :bbox="viewBbox" :color-by="store.colorBy" :color-label="legendTitle" />
   </div>
 </template>
 
@@ -825,6 +836,8 @@ function onSaved() {
 .ov { position: absolute; z-index: 500; background: var(--card); border: 1px solid var(--line); border-radius: 6px; font-size: 12px; box-shadow: 0 2px 6px #0001; }
 .hint { top: 14px; left: 14px; padding: 6px 12px; font-weight: 500; }
 .bmap { top: 14px; right: 60px; display: flex; padding: 3px; }
+.prn { top: 56px; right: 60px; border: 0; padding: 7px 14px; font-weight: 600; font-size: 12px; color: var(--head); cursor: pointer; }
+.prn:hover { color: var(--blue); }
 .bmap button { border: 0; background: none; padding: 5px 10px; border-radius: 4px; font-weight: 600; font-size: 12px; color: var(--mute); cursor: pointer; }
 .bmap button.on { background: var(--navy); color: #fff; }
 .legend { left: 14px; bottom: 14px; padding: 10px 14px 10px 12px; display: grid; gap: 5px; }

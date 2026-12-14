@@ -97,6 +97,17 @@ services:
     depends_on: [app]
     restart: unless-stopped
 
+  # Load test (plan Day 52), only when asked for: see loadtest/README.md.
+  k6:
+    image: grafana/k6:latest
+    profiles: [loadtest]
+    volumes:
+      - ./loadtest:/scripts:ro
+      - ./backend/storage/app/private/loadtest:/data:ro
+    environment:
+      BASE_URL: http://web
+    depends_on: [web]
+
   vite:
     image: node:22-alpine
     working_dir: /app

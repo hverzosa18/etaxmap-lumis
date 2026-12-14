@@ -40,6 +40,9 @@ services:
 
   app:
     <<: *app
+    # Cache config, routes, events, views and Filament's components once at start (they read
+    # this server's .env), so no request pays for building them (plan Day 52 load test).
+    command: sh -c "php artisan optimize && php artisan filament:optimize && exec php-fpm"
 
   queue:
     <<: *app

@@ -22,13 +22,16 @@ class OverlapChecker
             WITH shape AS (SELECT ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(?), 4326)) AS g),
             hits AS (
                 SELECT p.id, p.pin, ST_CollectionExtract(ST_Intersection(ST_MakeValid(p.geom), s.g), 3) AS o
-                FROM parcels p, shape s
-                WHERE p.lgu_id = ? AND p.retired_at IS NULL AND p.id IS DISTINCT FROM ? AND p.geom && s.g AND ST_Intersects(p.geom, s.g)
+                FROM shape s
+                -- The spatial index, despite row-level security (migration 2026_12_29_000100).
+                CROSS JOIN LATERAL app_parcel_ids_in_box(?, s.g) AS hit(id)
+                JOIN parcels p ON p.id = hit.id
+                WHERE p.lgu_id = ? AND p.retired_at IS NULL AND p.id IS DISTINCT FROM ? AND ST_Intersects(p.geom, s.g)
             )
             SELECT id, pin, ST_Area(o::geography) AS overlap_sqm, ST_AsGeoJSON(o, 7) AS geometry
             FROM hits WHERE NOT ST_IsEmpty(o) AND ST_Area(o::geography) > ?
             ORDER BY overlap_sqm DESC LIMIT ?
-            SQL, [json_encode($geometry), $lguId, $ignoreParcelId, $toleranceSqm, self::LIMIT]);
+            SQL, [json_encode($geometry), $lguId, $lguId, $ignoreParcelId, $toleranceSqm, self::LIMIT]);
 
         return array_map(fn ($r) => [
             'parcel_id' => (int) $r->id,

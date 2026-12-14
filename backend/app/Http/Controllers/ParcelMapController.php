@@ -44,8 +44,8 @@ class ParcelMapController extends Controller
         $user = $request->user();
         $withTax = Gate::allows('viewTaxStatus', Parcel::class);
 
-        $where = ['p.lgu_id = ?', 'p.retired_at is null', 'p.geom is not null', 'p.geom && ST_MakeEnvelope(?, ?, ?, ?, 4326)'];
-        $bindings = [$user->lgu_id, ...$bbox];
+        $where = ['p.lgu_id = ?', 'p.retired_at is null', 'p.geom is not null'];
+        $bindings = [$user->lgu_id, ...$bbox, $user->lgu_id];
         if (isset($data['barangay_id'])) {
             $where[] = 'p.barangay_id = ?';
             $bindings[] = $data['barangay_id'];
@@ -79,7 +79,9 @@ class ParcelMapController extends Controller
                                'assessment_status', p.assessment_status
                            )
                        ) as feature
-                from parcels p
+                -- The spatial index, despite row-level security (migration 2026_12_29_000100).
+                from app_parcel_ids_in_box(?, ST_MakeEnvelope(?, ?, ?, ?, 4326)) as hit(id)
+                join parcels p on p.id = hit.id
                 where ".implode(' and ', $where)."
                 order by p.id
                 limit {$limit}

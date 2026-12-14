@@ -37,6 +37,39 @@ Generating the 20,000 parcels takes about 3 seconds. A search by owner name toge
 
 Instead of watching Telescope by hand, a test checks that the parcel list and the map run the same number of SQL queries for 5 parcels as for 60, so a query per row would fail the test suite.
 
+## Load test with 100,000 parcels (plan Day 52, 14 December 2026)
+
+[k6](https://k6.io) in a container simulated tax mappers against the development stack: each opens the map (15 vector tiles at zoom 14), zooms in to street level (zoom 17 and 18 views of a 1600 × 900 px map), opens a parcel and searches by PIN or owner name, with 1 to 5 seconds between steps. It ran against a fake LGU of 100,000 parcels and 33,000 owners, plus San Juan's 9,842 parcels in the same database. How to run it: [loadtest/README.md](../loadtest/README.md).
+
+Everything ran on one development laptop (12 CPUs, 7.6 GB for Docker): PostgreSQL, PHP, Nginx, Redis, Gotenberg, Vite and k6 itself, with Laravel in debug mode. A server running only the app will do better.
+
+### Results, after the changes below
+
+| Simultaneous users | Requests/s | Street view p95 | Tile p95 | Search p95 | Parcel p95 | Errors |
+|---|---|---|---|---|---|---|
+| 30 | 25 | 221 ms | 132 ms | 190 ms | 125 ms | 0 |
+| 60 | 48 | 352 ms | 218 ms | 314 ms | 235 ms | 0 |
+| 100 | 71 | 1.14 s | 0.99 s | 1.13 s | 0.99 s | 0 |
+
+The targets (street view under 1 s, tiles and searches under 0.5 s, a parcel under 0.3 s, for 95% of requests) hold up to 60 users. At 100 the laptop's CPUs are full (PHP about 7 of 12, PostgreSQL about 4) and everything waits in turn, but nothing fails.
+
+### What was changed because of it
+
+| Change | Before | After |
+|---|---|---|
+| **PHP-FPM pool** (`infra/php/fpm-pool.conf`): 24 workers instead of the image's 5. With 5, every request queued behind them at 50 requests/s. | 100 users: average 1.24 s, 51 requests/s | 0.50 s, 66 requests/s |
+| **Spatial index under row-level security** (`app_parcel_ids_in_box`, migration `2026_12_29_000100`). PostgreSQL only runs LEAKPROOF operators before the RLS policy check, and PostGIS's `&&` is not one, so map views, tiles, prints and overlap checks read *every* parcel of the LGU and filtered them. A function running as the table owner now finds the ids with the index, for the caller's own LGU only; the rows are still read under RLS. | Zoom 14 tile 420 ms, street view 160 ms, zoom 18 view 110 ms | 160 ms, 81 ms, 18 ms |
+| **Search under row-level security** (`app_parcel_ids_matching`, migration `2026_12_29_000200`), for the same reason: LIKE is not LEAKPROOF, so the PIN, lot, title and owner-name indexes were not used. | PIN search 81 ms (read all 100,000 parcels) | 1.4 ms |
+| **Caches at production start** (`infra/compose.prod.yaml`): `php artisan optimize` and `filament:optimize`. | | about 5 ms less per request |
+
+OPcache was already on; with production settings (no file checks) it saved about 1 ms per request.
+
+### Where the time goes now, and the next steps
+
+- A request spends about 35 ms starting Laravel (service providers, Filament and Livewire included) and 5 to 15 ms on its own queries. Laravel Octane would keep the app in memory and remove most of the 35 ms. It needs care first: Octane reuses database connections between requests, and row-level security keeps the LGU on the connection (`RowLevelSecurity::actAs`), so every request must set and reset it without fail. Worth it if a deployment needs more than about 60 simultaneous users per server.
+- The API tokens used by the test write `last_used_at` on every request; web users sign in with sessions in Redis and skip that write.
+- A separate database server, or a Martin tile server for tiles, are the next steps after that. PHP is not yet the bottleneck for tiles: they are cached in Redis.
+
 ## If it is ever too slow
 
-The next step is vector tiles: `ST_AsMVT` on the server and a vector tile layer in Leaflet. Tiles are cached by the browser and are several times smaller than GeoJSON. This needs a Leaflet plugin and is not worth it at current sizes.
+Vector tiles (plan Day 49) already carry the overview; see the load test above for the next steps.
