@@ -2,6 +2,7 @@
 
 namespace App\Domain\Parcels;
 
+use App\Domain\Gis\ParcelTiles;
 use App\Domain\Lgus\LguConfig;
 use App\Models\Barangay;
 use App\Models\Lgu;
@@ -113,6 +114,8 @@ final class FakeParcelGenerator
             DB::update('update barangays set boundary = (select ST_Multi(ST_Buffer(ST_ConvexHull(ST_Collect(geom))::geography, 15)::geometry)
                 from parcels where barangay_id = ?) where id = ?', [$barangay->id, $barangay->id]);
 
+            ParcelTiles::bump($lgu->id); // inserted with SQL, past the model's events
+
             return ['barangay' => $barangay, 'parcels' => $count, 'owners' => count($ownerIds), 'origin' => [$lng0, $lat0]];
         });
     }
@@ -128,6 +131,7 @@ final class FakeParcelGenerator
         DB::table('parcels')->whereIn('barangay_id', $barangayIds)->delete();
         DB::table('owners')->whereIn('id', $ownerIds)->whereNotExists(fn ($q) => $q->from('parcels')->whereColumn('parcels.owner_id', 'owners.id'))->delete();
         DB::table('barangays')->whereIn('id', $barangayIds)->delete();
+        ParcelTiles::bump($lgu->id);
     }
 
     /**

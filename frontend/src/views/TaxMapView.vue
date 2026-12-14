@@ -7,6 +7,8 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { fetchBarangayBoundaries, fetchLguOutline } from '@/lib/api'
 import { assessLabel, fetchParcel, fetchSection, fetchSectionMap, listParcels, taxLabel, type ApiParcel, type ApiSection, type ParcelMapProps } from '@/lib/parcels'
 import { formatLength } from '@/lib/geometry'
+import { fetchMapSources, listScans } from '@/lib/scans'
+import { loadVectorGrid, MIN_TILE_ZOOM, type TileParcel } from '@/lib/vectorgrid'
 import { useMapTools } from '@/composables/useMapTools'
 import { useLgu } from '@/composables/useLgu'
 import { useViewportParcels } from '@/composables/useViewportParcels'
@@ -17,7 +19,7 @@ import MeasureCard from '@/components/map/MeasureCard.vue'
 import SplitCard from '@/components/map/SplitCard.vue'
 import MergeCard from '@/components/map/MergeCard.vue'
 import SectionCard from '@/components/map/SectionCard.vue'
-import { CLASSIFICATIONS, DEFAULT_MAP_VIEW, NOT_CLASSIFIED, STATUS_COLORS, UNCLASSIFIED_COLOR, type ColorBy } from '@/data/reference'
+import { CLASSIFICATIONS, DEFAULT_MAP_COLORS, DEFAULT_MAP_VIEW, NOT_CLASSIFIED, UNCLASSIFIED_COLOR, type ColorBy } from '@/data/reference'
 import { useParcelStore } from '@/stores/parcels'
 import { useSessionStore } from '@/stores/session'
 import { useToastStore } from '@/stores/toast'
@@ -26,11 +28,12 @@ const store = useParcelStore()
 const session = useSessionStore()
 const toast = useToastStore()
 const queryClient = useQueryClient()
-const viewport = useViewportParcels()
+// In low-bandwidth mode the map asks for simpler shapes (plan Day 50).
+const viewport = useViewportParcels(250, () => lowBandwidth.value)
 const features = computed(() => viewport.data.value?.features ?? [])
 
 // ---------------------------------------------------------------- panel state
-type LayerKey = 'parcels' | 'city' | 'brgy' | 'sections' | 'bldg' | 'biz'
+type LayerKey = 'parcels' | 'city' | 'brgy' | 'sections' | 'roads' | 'bldg' | 'biz'
 const LAYERS: Array<{ key: LayerKey; name: string; swatch: string; later?: string }> = [
   { key: 'parcels', name: 'Parcels', swatch: '#F6E7A6' },
   { key: 'city', name: 'City boundary', swatch: '#1D2939' },
@@ -39,7 +42,7 @@ const LAYERS: Array<{ key: LayerKey; name: string; swatch: string; later?: strin
   { key: 'bldg', name: 'Buildings', swatch: '#8C6D46', later: 'Phase 3' },
   { key: 'biz', name: 'Businesses', swatch: '#7B3FA0', later: 'Phase 3' },
 ]
-const visible = reactive<Record<LayerKey, boolean>>({ parcels: true, city: true, brgy: true, sections: false, bldg: false, biz: false })
+const visible = reactive<Record<LayerKey, boolean>>({ parcels: true, city: true, brgy: true, sections: false, roads: false, bldg: false, biz: false })
 const parcelCount = computed(() => {
   if (viewport.tooFar.value) return ''
   const n = features.value.length
@@ -130,30 +133,30 @@ async function pick(id: number) {
 }
 function onSplit(children: ApiParcel[]) {
   tools.stop()
-  viewport.refresh()
+  refreshMap()
   store.select(children[0]?.id ?? null)
 }
 function onMerged(parcel: ApiParcel) {
   tools.stop()
-  viewport.refresh()
+  refreshMap()
   store.select(parcel.id)
 }
 watch(() => ({ ...tools.snapping }), tools.applySnapping)
 
 function onDrawn(parcel: ApiParcel) {
   tools.stop()
-  viewport.refresh()
+  refreshMap()
   store.select(parcel.id)
 }
 function onShapeSaved(parcel: ApiParcel) {
   tools.stop()
-  viewport.refresh()
+  refreshMap()
   store.select(parcel.id)
 }
 function onDeleted() {
   tools.stop()
   store.select(null)
-  viewport.refresh()
+  refreshMap()
 }
 
 const HINTS: Record<string, string> = {
@@ -166,7 +169,9 @@ const HINTS: Record<string, string> = {
 }
 const overlapTolerance = computed(() => lgu.value?.config.mapping.overlap_tolerance_sqm ?? 1)
 
-const lowBandwidth = ref(false)
+// Low-bandwidth mode (plan Day 50) is remembered on this device: it is about the connection.
+const LOW_BANDWIDTH_KEY = 'taxmap.lowBandwidth'
+const lowBandwidth = ref(localStorage.getItem(LOW_BANDWIDTH_KEY) === '1')
 
 // The LGU's own classification codes and colours (LGU settings), else the built-in set.
 const { lgu } = useLgu()
@@ -176,13 +181,30 @@ const classes = computed(() =>
 )
 const coords = ref('')
 
+// Status colours: the LGU's own (LGU Settings → Map colours), else the defaults (plan Day 47).
+const mapColors = computed(() => lgu.value?.config.map_colors ?? DEFAULT_MAP_COLORS)
+type ThemeKey = string
+/** The legend entry a parcel falls in, for the current colouring. */
+function themeOf(p: ParcelMapProps): ThemeKey {
+  if (store.colorBy === 'cls') return p.classification ?? ''
+  if (store.colorBy === 'assess') return p.assessment_status ?? 'draft'
+  return p.tax_status ?? 'none'
+}
+/** How many parcels in view fall in each legend entry. */
+const themeCounts = computed(() => {
+  const counts = new Map<ThemeKey, number>()
+  for (const f of features.value) counts.set(themeOf(f.properties), (counts.get(themeOf(f.properties)) ?? 0) + 1)
+  return counts
+})
 const legend = computed(() => {
-  if (store.colorBy === 'cls')
-    return [...classes.value.map((c) => ({ color: c.color, label: `${c.name} (${c.code})` })), { color: UNCLASSIFIED_COLOR, label: NOT_CLASSIFIED }]
-  return Object.entries(STATUS_COLORS[store.colorBy]).map(([k, color]) => ({
-    color,
-    label: k === '—' ? 'No status' : k,
-  }))
+  const entries: Array<{ key: ThemeKey; color: string; label: string }> =
+    store.colorBy === 'cls'
+      ? [...classes.value.map((c) => ({ key: c.code, color: c.color, label: `${c.name} (${c.code})` })), { key: '', color: UNCLASSIFIED_COLOR, label: NOT_CLASSIFIED }]
+      : store.colorBy === 'assess'
+        ? (['assessed', 'for_appraisal', 'unassessed', 'draft'] as const).map((k) => ({ key: k, color: mapColors.value.assessment[k], label: assessLabel(k) }))
+        : (['paid', 'unpaid', 'delinquent', 'none'] as const).map((k) => ({ key: k, color: mapColors.value.tax[k], label: k === 'none' ? 'No status' : taxLabel(k) }))
+  const showCounts = !viewport.tooFar.value && features.value.length > 0
+  return entries.map((e) => ({ ...e, count: showCounts ? (themeCounts.value.get(e.key) ?? 0) : null }))
 })
 const legendTitle = computed(() => ({ cls: 'CLASSIFICATION', assess: 'ASSESSMENT STATUS', tax: 'TAX STATUS' })[store.colorBy])
 
@@ -195,8 +217,109 @@ const street = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   attribution: '&copy; OpenStreetMap contributors',
 })
 function pickBaseMap(b: BaseMap) {
-  if (b === 'satellite') return toast.show('Satellite imagery is waiting on the government-use licence')
+  if (b === 'satellite' && !sources.data.value?.satellite)
+    return toast.show('Satellite imagery is not set up yet: it needs a provider whose licence allows government use')
+  if (b !== 'none' && lowBandwidth.value) lowBandwidth.value = false
   baseMap.value = b
+}
+
+// ---------------------------------------------------------------- vector tiles (plan Day 49)
+/**
+ * Zoomed out, or with more parcels in view than GeoJSON can carry, the parcels come as vector
+ * tiles: built and cached by the server, drawn by Leaflet.VectorGrid. Clicking one selects it;
+ * drawing tools and PIN labels need the closer GeoJSON view.
+ */
+const zoom = ref(0)
+let parcelTiles: (L.GridLayer & { redraw(): unknown }) | undefined
+const showTiles = computed(
+  () => visible.parcels && zoom.value >= MIN_TILE_ZOOM && (viewport.tooFar.value || !!viewport.data.value?.truncated),
+)
+function tileStyle(p: TileParcel): L.PathOptions {
+  return {
+    fill: true,
+    fillColor: fillOf(p as unknown as ParcelMapProps),
+    fillOpacity: 0.75,
+    color: p.has_pin ? '#7A6A45' : '#8A5300',
+    weight: zoom.value >= 15 ? 0.6 : 0.3,
+  }
+}
+async function applyTiles() {
+  if (!map) return
+  if (showTiles.value && !parcelTiles) {
+    const Lv = await loadVectorGrid()
+    if (!map || parcelTiles) return
+    parcelTiles = Lv.vectorGrid.protobuf('/api/tiles/parcels/{z}/{x}/{y}.mvt', {
+      pane: 'parcelTiles',
+      rendererFactory: Lv.canvas.tile,
+      interactive: true,
+      minZoom: MIN_TILE_ZOOM,
+      maxZoom: 21,
+      fetchOptions: { credentials: 'same-origin', headers: { Accept: 'application/vnd.mapbox-vector-tile' } },
+      vectorTileLayerStyles: { parcels: (p: TileParcel) => tileStyle(p) },
+      getFeatureId: (f: { properties: TileParcel }) => f.properties.id,
+    } as unknown as L.VectorGrid.ProtobufOptions) as unknown as L.GridLayer & { redraw(): unknown }
+    parcelTiles.on('click', (e: L.LeafletEvent & { layer?: { properties?: TileParcel } }) => {
+      const id = e.layer?.properties?.id
+      if (id && tools.tool.value === 'select') store.select(id)
+    })
+  }
+  if (!parcelTiles) return
+  if (showTiles.value && !map.hasLayer(parcelTiles)) parcelTiles.addTo(map)
+  if (!showTiles.value && map.hasLayer(parcelTiles)) map.removeLayer(parcelTiles)
+}
+/** After a parcel changes: reload the GeoJSON view and redraw the tiles (the server's tile version moved on). */
+function refreshMap() {
+  viewport.refresh()
+  parcelTiles?.redraw()
+}
+watch(showTiles, applyTiles)
+
+// ---------------------------------------------------------------- outside layers and scans (plan Day 48)
+/** Satellite and roads tiles, when the server is set up with a licensed provider (config/map.php). */
+const sources = useQuery({ queryKey: ['map-sources'], queryFn: fetchMapSources, staleTime: Infinity })
+let satellite: L.TileLayer | undefined
+let roads: L.TileLayer | undefined
+function outsideLayer(kind: 'satellite' | 'roads'): L.TileLayer | undefined {
+  const src = sources.data.value?.[kind]
+  if (!src) return undefined
+  if (kind === 'satellite')
+    return (satellite ??= L.tileLayer(src.url, { maxZoom: 21, maxNativeZoom: src.max_zoom, attribution: src.attribution }))
+  return (roads ??= L.tileLayer(src.url, { pane: 'roads', maxZoom: 21, maxNativeZoom: src.max_zoom, attribution: src.attribution }))
+}
+
+/** Georeferenced cadastral scans, drawn under the parcels with their own opacity. */
+const scansQuery = useQuery({ queryKey: ['scans'], queryFn: listScans, staleTime: 60_000 })
+const readyScans = computed(() => (scansQuery.data.value ?? []).filter((s) => s.status === 'ready' && s.tile_url && s.bounds))
+const scanOn = reactive<Record<number, boolean>>({})
+const scanOpacity = reactive<Record<number, number>>({})
+const scanLayers = new Map<number, L.TileLayer>()
+function applyScans() {
+  if (!map) return
+  for (const s of readyScans.value) {
+    scanOpacity[s.id] ??= 0.7
+    let layer = scanLayers.get(s.id)
+    if (!layer) {
+      const [w, south, e, n] = s.bounds!
+      layer = L.tileLayer(s.tile_url!, {
+        pane: 'scans',
+        bounds: L.latLngBounds([south, w], [n, e]),
+        minZoom: Math.max(0, s.min_zoom! - 3),
+        minNativeZoom: s.min_zoom!,
+        maxNativeZoom: s.max_zoom!,
+        maxZoom: 21,
+      })
+      scanLayers.set(s.id, layer)
+    }
+    const want = !!scanOn[s.id] && !lowBandwidth.value
+    if (want && !map.hasLayer(layer)) layer.addTo(map)
+    if (!want && map.hasLayer(layer)) map.removeLayer(layer)
+    layer.setOpacity(scanOpacity[s.id]!)
+  }
+  for (const [id, layer] of scanLayers)
+    if (!readyScans.value.some((s) => s.id === id)) {
+      map.removeLayer(layer)
+      scanLayers.delete(id)
+    }
 }
 
 // ---------------------------------------------------------------- map
@@ -215,8 +338,8 @@ let hovered: number | null = null
 
 function fillOf(p: ParcelMapProps): string {
   if (store.colorBy === 'cls') return classes.value.find((c) => c.code === p.classification)?.color ?? UNCLASSIFIED_COLOR
-  if (store.colorBy === 'assess') return STATUS_COLORS.assess[assessLabel(p.assessment_status)]
-  return STATUS_COLORS.tax[taxLabel(p.tax_status)]
+  if (store.colorBy === 'assess') return mapColors.value.assessment[p.assessment_status ?? 'draft'] ?? UNCLASSIFIED_COLOR
+  return mapColors.value.tax[p.tax_status ?? 'none'] ?? UNCLASSIFIED_COLOR
 }
 
 function styleOf(p: ParcelMapProps): L.PathOptions {
@@ -298,7 +421,7 @@ function drawLabels() {
 
 function applyVisibility() {
   if (!map) return
-  const want = { parcels: visible.parcels && !viewport.tooFar.value, brgy: visible.brgy, city: visible.city, labels: visible.parcels, sections: visible.sections }
+  const want = { parcels: visible.parcels && !viewport.tooFar.value && !viewport.data.value?.truncated, brgy: visible.brgy, city: visible.city, labels: visible.parcels, sections: visible.sections }
   for (const key of Object.keys(want) as Array<keyof typeof want>) {
     if (want[key] && !map.hasLayer(groups[key])) groups[key].addTo(map)
     if (!want[key] && map.hasLayer(groups[key])) map.removeLayer(groups[key])
@@ -306,6 +429,13 @@ function applyVisibility() {
   const showStreet = baseMap.value === 'street'
   if (showStreet && !map.hasLayer(street)) street.addTo(map).bringToBack()
   if (!showStreet && map.hasLayer(street)) map.removeLayer(street)
+  const sat = outsideLayer('satellite')
+  if (sat && baseMap.value === 'satellite' && !map.hasLayer(sat)) sat.addTo(map).bringToBack()
+  if (sat && baseMap.value !== 'satellite' && map.hasLayer(sat)) map.removeLayer(sat)
+  const road = outsideLayer('roads')
+  const showRoads = visible.roads && !lowBandwidth.value
+  if (road && showRoads && !map.hasLayer(road)) road.addTo(map)
+  if (road && !showRoads && map.hasLayer(road)) map.removeLayer(road)
 }
 
 // The view is kept for the session, so coming back to the map returns to the same place.
@@ -323,6 +453,12 @@ onMounted(() => {
   map = L.map(mapEl.value!, { zoomControl: false, maxZoom: 21, zoomSnap: 0.25, preferCanvas: true })
   L.control.zoom({ position: 'topright' }).addTo(map)
   L.control.scale({ position: 'bottomright', imperial: false }).addTo(map)
+  // Scans lie between the base map (200) and the parcels (400); roads and their names on top.
+  map.createPane('scans').style.zIndex = '250'
+  map.createPane('parcelTiles').style.zIndex = '390'
+  const roadPane = map.createPane('roads')
+  roadPane.style.zIndex = '450'
+  roadPane.style.pointerEvents = 'none'
 
   const saved = savedView()
   if (saved) map.setView(saved.center, saved.zoom)
@@ -336,6 +472,8 @@ onMounted(() => {
     sessionStorage.setItem(VIEW_KEY, JSON.stringify({ center: [c.lat, c.lng], zoom: map!.getZoom() }))
     drawLabels()
   })
+  zoom.value = map.getZoom()
+  map.on('zoomend', () => (zoom.value = map!.getZoom()))
   map.on('zoomend', applyVisibility)
   map.on('zoomend', drawSections) // section labels only when zoomed in
   map.on('mousemove', (e: L.LeafletMouseEvent) => {
@@ -345,6 +483,8 @@ onMounted(() => {
   tools.attach(map)
   if (store.focusId) zoomTo(store.focusId)
   openSectionFromRoute()
+  applyScans()
+  openScanFromRoute() // the scan list may already be loaded, so the watcher would not fire
 })
 
 onBeforeUnmount(() => {
@@ -488,8 +628,14 @@ const anyParcels = useQuery({
 })
 
 watch(() => viewport.data.value, drawParcels)
-watch(() => store.colorBy, restyleAll)
-watch(classes, restyleAll)
+watch(() => store.colorBy, () => {
+  restyleAll()
+  parcelTiles?.redraw()
+})
+watch([classes, mapColors], () => {
+  restyleAll()
+  parcelTiles?.redraw()
+})
 watch(
   () => store.selectedId,
   (id, old) => {
@@ -498,17 +644,34 @@ watch(
     if (id) (shapes.get(id) as L.Polygon | undefined)?.bringToFront()
   },
 )
-watch([visible, lowBandwidth, baseMap, viewport.tooFar], () => {
+watch([visible, lowBandwidth, baseMap, viewport.tooFar, () => sources.data.value], () => {
   applyVisibility()
   drawLabels()
+  applyScans()
 })
+watch([readyScans, scanOn, scanOpacity], applyScans, { deep: true })
+
+/** Import Data's "View on map" opens a scan here: /tax-map?scan=ID. */
+function openScanFromRoute() {
+  const id = Number(route.query.scan)
+  const scan = readyScans.value.find((s) => s.id === id)
+  if (!id || !scan || !map) return
+  scanOn[id] = true
+  const [w, south, e, n] = scan.bounds!
+  map.fitBounds(L.latLngBounds([south, w], [n, e]), { padding: [30, 30] })
+  router.replace({ query: { ...route.query, scan: undefined } })
+}
+watch([readyScans, () => route.query.scan], openScanFromRoute)
 watch(lowBandwidth, (on) => {
+  localStorage.setItem(LOW_BANDWIDTH_KEY, on ? '1' : '0')
   if (on) baseMap.value = 'none'
-  toast.show(on ? 'Low-bandwidth mode on · labels and base map hidden' : 'Low-bandwidth mode off')
+  else if (baseMap.value === 'none') baseMap.value = 'street'
+  refreshMap()
+  toast.show(on ? 'Low-bandwidth mode on · simpler shapes; labels, base map, scans and roads hidden' : 'Low-bandwidth mode off')
 })
 
 function onSaved() {
-  viewport.refresh()
+  refreshMap()
 }
 </script>
 
@@ -526,7 +689,31 @@ function onSaved() {
           <em>{{ l.later ?? (l.key === 'parcels' ? parcelCount : '') }}</em>
         </label>
       </div>
+      <label class="lyr" :class="{ later: !sources.data.value?.roads }">
+        <input v-model="visible.roads" type="checkbox" :disabled="!sources.data.value?.roads" />
+        <span class="sw" style="background: #667085" />Roads and names
+        <em>{{ sources.data.value?.roads ? '' : 'Not set up' }}</em>
+      </label>
       <p v-if="provisionalOutlines" class="mute small note">Boundaries are traced from parcels (provisional) until the official file is uploaded.</p>
+
+      <template v-if="readyScans.length">
+        <div class="sec">SCANNED MAPS</div>
+        <div class="scans">
+          <div v-for="s in readyScans" :key="s.id" class="scan">
+            <label class="lyr"><input v-model="scanOn[s.id]" type="checkbox" />{{ s.name }}</label>
+            <input
+              v-if="scanOn[s.id]"
+              v-model.number="scanOpacity[s.id]"
+              class="range"
+              type="range"
+              min="0.1"
+              max="1"
+              step="0.05"
+              :aria-label="`Opacity of ${s.name}`"
+            />
+          </div>
+        </div>
+      </template>
 
       <div class="sec">COLOUR BY</div>
       <div class="seg">
@@ -562,15 +749,15 @@ function onSaved() {
         aria-label="Snapping distance in screen pixels"
       />
       <div class="tg"><span>Overlap check on save<small>Overlaps over {{ overlapTolerance }} m² are shown in red and need Save anyway</small></span></div>
-      <label class="tg"><span>Low-bandwidth mode<small>Hide labels and the base map</small></span><input v-model="lowBandwidth" type="checkbox" /></label>
+      <label class="tg"><span>Low-bandwidth mode<small>Simpler shapes; no labels, base map, scans or roads. Remembered on this device.</small></span><input v-model="lowBandwidth" type="checkbox" /></label>
     </aside>
 
     <div class="mapw">
       <div ref="mapEl" class="map" aria-label="Tax map" />
       <div class="ov hint" role="status">
         <template v-if="viewport.error.value">{{ viewport.error.value }}</template>
-        <template v-else-if="viewport.tooFar.value && visible.parcels">Zoom in to see parcels</template>
-        <template v-else-if="viewport.data.value?.truncated">Showing the first {{ parcelCount.slice(0, -1) }} parcels · zoom in to see all</template>
+        <template v-else-if="viewport.tooFar.value && visible.parcels && zoom < MIN_TILE_ZOOM">Zoom in to see parcels</template>
+        <template v-else-if="showTiles">Overview · click a parcel to view it, zoom in further to draw or edit</template>
         <template v-else-if="HINTS[tools.tool.value]">{{ HINTS[tools.tool.value] }}</template>
         <template v-else>Select mode · click a parcel to view its details</template>
       </div>
@@ -588,11 +775,11 @@ function onSaved() {
       <div class="ov bmap" role="group" aria-label="Base map">
         <button :class="{ on: baseMap === 'street' }" :aria-pressed="baseMap === 'street'" @click="pickBaseMap('street')">Street</button>
         <button :class="{ on: baseMap === 'none' }" :aria-pressed="baseMap === 'none'" @click="pickBaseMap('none')">None</button>
-        <button @click="pickBaseMap('satellite')">Satellite</button>
+        <button :class="{ on: baseMap === 'satellite', later: !sources.data.value?.satellite }" :aria-pressed="baseMap === 'satellite'" @click="pickBaseMap('satellite')">Satellite</button>
       </div>
       <div class="ov legend">
         <b class="sec">{{ legendTitle }}</b>
-        <div v-for="i in legend" :key="i.label"><i :style="{ background: i.color }" />{{ i.label }}</div>
+        <div v-for="i in legend" :key="i.label"><i :style="{ background: i.color }" />{{ i.label }}<span v-if="i.count !== null" class="n">{{ i.count.toLocaleString() }}</span></div>
         <div><i class="draft" />Draft, no PIN</div>
       </div>
       <div class="ov coords"><span class="mono mute">{{ coords }} · EPSG:4326</span></div>
@@ -629,6 +816,9 @@ function onSaved() {
 .tg input:disabled { opacity: 0.5; cursor: not-allowed; }
 .tools button.later { color: var(--mute); }
 .range { width: 100%; accent-color: var(--navy); margin-top: -6px; }
+.scans { display: grid; gap: 4px; }
+.scan .range { margin-top: 0; }
+.bmap button.later { opacity: 0.55; }
 
 .mapw { position: relative; background: var(--mapbg); overflow: hidden; }
 .map { position: absolute; inset: 0; }
@@ -640,6 +830,7 @@ function onSaved() {
 .legend { left: 14px; bottom: 14px; padding: 10px 14px 10px 12px; display: grid; gap: 5px; }
 .legend div { display: flex; gap: 8px; align-items: center; }
 .legend i { width: 14px; height: 10px; border: 1px solid #7a6a45; }
+.legend .n { margin-left: auto; padding-left: 12px; color: var(--mute); font-variant-numeric: tabular-nums; }
 .legend i.draft { background: #fff; border: 1.5px dashed #8a5300; }
 .coords { right: 120px; bottom: 14px; padding: 6px 10px; }
 .nodata { top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 18px 20px; display: grid; gap: 8px; justify-items: center; text-align: center; font-size: 13px; max-width: 320px; }

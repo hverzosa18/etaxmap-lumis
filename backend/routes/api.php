@@ -6,13 +6,17 @@ use App\Http\Controllers\BoundaryImportController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\Lgu\LguController;
 use App\Http\Controllers\Lgu\UserController;
+use App\Http\Controllers\MapScanController;
+use App\Http\Controllers\MapSourceController;
 use App\Http\Controllers\OwnerController;
 use App\Http\Controllers\ParcelController;
+use App\Http\Controllers\ParcelExportController;
 use App\Http\Controllers\ParcelHistoryController;
 use App\Http\Controllers\ParcelImportController;
 use App\Http\Controllers\ParcelMapController;
 use App\Http\Controllers\ParcelShapeController;
 use App\Http\Controllers\ParcelSplitMergeController;
+use App\Http\Controllers\ParcelTileController;
 use App\Http\Controllers\PinController;
 use App\Http\Controllers\SectionController;
 use App\Http\Middleware\ResolveLgu;
@@ -57,6 +61,8 @@ Route::middleware(['auth:sanctum', ResolveLgu::class])->group(function () {
 
     Route::get('/parcels', [ParcelController::class, 'index'])->name('parcels.index');
     Route::get('/parcels/map', ParcelMapController::class)->name('parcels.map');
+    Route::get('/tiles/parcels/{z}/{x}/{y}.mvt', ParcelTileController::class)->whereNumber(['z', 'x', 'y'])
+        ->withoutMiddleware('throttle:api')->middleware('throttle:tiles')->name('tiles.parcels');
     Route::get('/parcels/by-pin/{pin}', [ParcelController::class, 'byPin'])->name('parcels.by-pin');
     Route::post('/parcels', [ParcelController::class, 'store'])->name('parcels.store');
     // Drawing tools (plan Days 32 and 34).
@@ -86,6 +92,23 @@ Route::middleware(['auth:sanctum', ResolveLgu::class])->group(function () {
     Route::get('/sections/map', [SectionController::class, 'map'])->name('sections.map');
     Route::post('/sections', [SectionController::class, 'store'])->name('sections.store');
     Route::post('/sections/trace', [SectionController::class, 'trace'])->name('sections.trace');
+
+    // Extra map layers (plan Day 48): outside tile services and cadastral scans.
+    Route::get('/map/sources', MapSourceController::class)->name('map.sources');
+    Route::get('/scans', [MapScanController::class, 'index'])->name('scans.index');
+    Route::post('/scans', [MapScanController::class, 'store'])->name('scans.store');
+    Route::get('/scans/{mapScan}', [MapScanController::class, 'show'])->whereNumber('mapScan')->name('scans.show');
+    Route::patch('/scans/{mapScan}', [MapScanController::class, 'update'])->whereNumber('mapScan')->name('scans.update');
+    Route::delete('/scans/{mapScan}', [MapScanController::class, 'destroy'])->whereNumber('mapScan')->name('scans.destroy');
+    Route::get('/scans/{mapScan}/tiles/{z}/{x}/{y}.png', [MapScanController::class, 'tile'])
+        ->whereNumber(['mapScan', 'z', 'x', 'y'])->withoutMiddleware('throttle:api')->middleware('throttle:tiles')->name('scans.tile');
+
+    // Parcel exports (plan Day 46).
+    Route::get('/exports', [ParcelExportController::class, 'index'])->name('exports.index');
+    Route::post('/exports', [ParcelExportController::class, 'store'])->name('exports.store');
+    Route::get('/exports/{parcelExport}', [ParcelExportController::class, 'show'])->name('exports.show');
+    Route::get('/exports/{parcelExport}/download', [ParcelExportController::class, 'download'])->name('exports.download');
+    Route::delete('/exports/{parcelExport}', [ParcelExportController::class, 'destroy'])->name('exports.destroy');
 
     // Data imports (plan Week 8).
     Route::get('/imports', [ParcelImportController::class, 'index'])->name('imports.index');

@@ -5,8 +5,10 @@ use App\Http\Middleware\ResolveLgu;
 use App\Models\Barangay;
 use App\Models\BoundaryImport;
 use App\Models\Lgu;
+use App\Models\MapScan;
 use App\Models\Owner;
 use App\Models\Parcel;
+use App\Models\ParcelExport;
 use App\Models\ParcelImport;
 use App\Models\PinRequest;
 use App\Models\Section;
@@ -123,10 +125,20 @@ function foreignRecord(string $parameter, Lgu $a): int|string|null
             ['parcel_id' => foreignParcel($a)->id, 'status' => 'pending'],
             ['lgu_id' => $a->id, 'pin' => '137-14-001-01-999', 'reason' => 'Test'],
         )->id,
+        'mapScan' => MapScan::withoutGlobalScopes()->firstOrCreate(
+            ['lgu_id' => $a->id, 'name' => 'Scan of A'],
+            ['original_name' => 'a.tif', 'path' => 'lgus/test/scans/a.tif', 'status' => 'ready'],
+        )->id,
+        'parcelExport' => ParcelExport::withoutGlobalScopes()->firstOrCreate(
+            ['lgu_id' => $a->id, 'format' => 'csv'],
+            ['user_id' => User::factory()->create(['lgu_id' => $a->id])->id, 'status' => 'ready'],
+        )->id,
         'parcelImport' => ParcelImport::withoutGlobalScopes()->firstOrCreate(
             ['lgu_id' => $a->id, 'path' => 'lgus/test/imports/a.geojson'],
             ['kind' => 'parcels', 'format' => 'geojson', 'original_name' => 'a.geojson', 'status' => 'validated'],
         )->id,
+        // Tile coordinates of a scan's tile: not records, any number does.
+        'z', 'x', 'y' => 18,
         default => null,
     };
 }
@@ -137,6 +149,11 @@ it('never lets another LGU read or change a record by its id', function () {
 
     expect($routes)->not->toBeEmpty();
     foreach ($routes as $route) {
+        // Parcel vector tiles are addressed by map position, not by a record: they always show
+        // the user's own LGU (tested in ParcelTileTest).
+        if (array_diff($route->parameterNames(), ['z', 'x', 'y']) === []) {
+            continue;
+        }
         $uri = $route->uri();
         foreach ($route->parameterNames() as $name) {
             $id = foreignRecord($name, $this->a);

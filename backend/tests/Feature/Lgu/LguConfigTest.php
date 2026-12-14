@@ -54,10 +54,20 @@ it('rejects a config that breaks the schema', function (array $bad, string $wher
     'lower-case class code' => [fn () => validConfig(['classifications' => [['code' => 'r', 'name' => 'Res', 'color' => '#FFFFFF']]]), 'classifications'],
     'bad colour' => [fn () => validConfig(['classifications' => [['code' => 'R', 'name' => 'Res', 'color' => 'yellow']]]), 'color'],
     'unknown key' => [fn () => validConfig() + ['surprise' => true], 'surprise'],
+    'bad map colour' => [fn () => validConfig(['map_colors' => ['tax' => ['delinquent' => 'red']]]), 'map_colors.tax.delinquent'],
     'missing section' => [fn () => array_merge(validConfig(), ['pin_format' => ['separator' => '-', 'segments' => [
         ['key' => 'province', 'length' => 3], ['key' => 'barangay', 'length' => 3], ['key' => 'parcel', 'length' => 3],
     ]]]), 'section segment is required'],
 ]);
+
+it('keeps map colours by status per LGU (plan Day 47)', function () {
+    $this->actingAs($this->viewer)->getJson('/api/lgu')
+        ->assertJsonPath('data.config.map_colors.assessment.assessed', '#BFE3C9');
+    $this->actingAs($this->admin)->putJson('/api/lgu/config', ['config' => validConfig(['map_colors' => ['tax' => ['delinquent' => '#B42318']]])])
+        ->assertOk()
+        ->assertJsonPath('data.config.map_colors.tax.delinquent', '#B42318')
+        ->assertJsonPath('data.config.map_colors.tax.paid', '#BFD8F0');
+});
 
 it('rejects duplicate classification codes', function () {
     $config = validConfig();

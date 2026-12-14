@@ -3,11 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Lgus\LguConfig;
+use App\Domain\Parcels\ParcelListQuery;
 use App\Http\Requests\SaveParcelRequest;
 use App\Http\Resources\ParcelResource;
 use App\Models\Parcel;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -16,8 +16,6 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
-use Spatie\QueryBuilder\AllowedFilter;
-use Spatie\QueryBuilder\QueryBuilder;
 
 /**
  * Parcels of the signed-in user's LGU (plan Day 18). Lists use cursor pagination, newest
@@ -36,42 +34,8 @@ class ParcelController extends Controller
         Gate::authorize('viewAny', Parcel::class);
         $request->validate(['per_page' => ['nullable', 'integer', 'min:1', 'max:200']]);
 
-        $filters = [
-            AllowedFilter::exact('barangay_id'),
-            // filter[classification]=none finds parcels not classified yet (e.g. imported ones).
-            AllowedFilter::callback('classification', fn (Builder $q, $value) => $value === 'none'
-                ? $q->whereNull('classification') : $q->where('classification', $value)),
-            AllowedFilter::exact('assessment_status'),
-            AllowedFilter::exact('owner_id'),
-            AllowedFilter::beginsWith('pin'),
-            AllowedFilter::callback('has_pin', fn (Builder $q, $value) => filter_var($value, FILTER_VALIDATE_BOOLEAN)
-                ? $q->whereNotNull('pin') : $q->whereNull('pin')),
-            // Handled below: retired parcels are left out unless asked for.
-            AllowedFilter::callback('retired', fn () => null),
-            // Parcels created by one data import (plan Week 8).
-            AllowedFilter::callback('import', fn (Builder $q, $value) => $q->where('source_ref', 'like', 'import:'.(int) $value.':%')),
-            AllowedFilter::callback('has_geometry', fn (Builder $q, $value) => filter_var($value, FILTER_VALIDATE_BOOLEAN)
-                ? $q->whereNotNull('geom') : $q->whereNull('geom')),
-            AllowedFilter::callback('q', function (Builder $q, $value) {
-                $term = mb_strtolower(trim((string) $value));
-                $like = '%'.addcslashes($term, '%_\\').'%';
-                $q->where(fn (Builder $w) => $w
-                    ->where('pin', 'like', addcslashes($term, '%_\\').'%')
-                    ->orWhereRaw('lower(lot_no) like ?', [$like])
-                    ->orWhereRaw('lower(title_no) like ?', [$like])
-                    ->orWhereHas('owner', fn (Builder $o) => $o->whereRaw('lower(name) like ?', [$like])));
-            }),
-        ];
-        if (Gate::allows('viewTaxStatus', Parcel::class)) {
-            $filters[] = AllowedFilter::exact('tax_status');
-        }
-
-        $retired = filter_var($request->input('filter.retired'), FILTER_VALIDATE_BOOLEAN);
-        $base = Parcel::query()->with(['owner:id,name', 'barangay:id,name'])
-            ->when($retired, fn (Builder $q) => $q->whereNotNull('retired_at'), fn (Builder $q) => $q->whereNull('retired_at'));
-
-        $parcels = QueryBuilder::for($base)
-            ->allowedFilters(...$filters)
+        $parcels = ParcelListQuery::build(Gate::allows('viewTaxStatus', Parcel::class))
+            ->with(['owner:id,name', 'barangay:id,name'])
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
             ->cursorPaginate((int) $request->query('per_page', 50))

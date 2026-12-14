@@ -63,19 +63,10 @@ export const CLASSIFICATIONS: Record<ClassCode, { name: string; color: string }>
   S: { name: 'Special', color: '#BFD8F0' },
 }
 
-export const STATUS_COLORS = {
-  assess: {
-    Assessed: '#BFE3C9',
-    'For appraisal': '#FFE2A8',
-    Unassessed: '#F3C0BA',
-    Draft: '#E2E5EA',
-  } satisfies Record<AssessStatus, string>,
-  tax: {
-    Paid: '#BFD8F0',
-    Unpaid: '#FFE2A8',
-    Delinquent: '#F3C0BA',
-    '—': '#E2E5EA',
-  } satisfies Record<TaxStatus, string>,
+/** Default map colours by status (plan Day 47); each LGU can change them in LGU Settings. */
+export const DEFAULT_MAP_COLORS = {
+  assessment: { assessed: '#BFE3C9', for_appraisal: '#FFE2A8', unassessed: '#F3C0BA', draft: '#E2E5EA' },
+  tax: { paid: '#BFD8F0', unpaid: '#FFE2A8', delinquent: '#F3C0BA', none: '#E2E5EA' },
 }
 
 /** Default map view before an LGU's boundary is loaded: Rizal province. */

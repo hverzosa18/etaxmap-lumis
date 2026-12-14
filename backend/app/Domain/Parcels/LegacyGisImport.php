@@ -2,6 +2,7 @@
 
 namespace App\Domain\Parcels;
 
+use App\Domain\Gis\ParcelTiles;
 use App\Domain\Lgus\LguConfig;
 use App\Models\Barangay;
 use App\Models\Lgu;
@@ -70,6 +71,9 @@ class LegacyGisImport
             $this->insert($rows, $barangays, $config);
             $this->countOverlaps();
             $dryRun ? DB::rollBack() : DB::commit();
+            if (! $dryRun) {
+                ParcelTiles::bump($this->lgu->id); // inserted with SQL, past the model's events
+            }
         } catch (\Throwable $e) {
             DB::rollBack();
             throw $e;

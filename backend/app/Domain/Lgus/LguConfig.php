@@ -37,6 +37,11 @@ final class LguConfig
             // Warn when mapped and titled areas differ by more than this (plan Day 19); ignore
             // overlaps between parcels up to this many square metres when saving (plan Day 34).
             'mapping' => ['area_tolerance_percent' => 10, 'overlap_tolerance_sqm' => 1],
+            // Tax map colours by status (plan Day 47); each LGU can change them.
+            'map_colors' => [
+                'assessment' => ['draft' => '#E2E5EA', 'unassessed' => '#F3C0BA', 'for_appraisal' => '#FFE2A8', 'assessed' => '#BFE3C9'],
+                'tax' => ['paid' => '#BFD8F0', 'unpaid' => '#FFE2A8', 'delinquent' => '#F3C0BA', 'none' => '#E2E5EA'],
+            ],
         ];
     }
 

@@ -2,6 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useInfiniteQuery } from '@tanstack/vue-query'
 import { useRoute, useRouter } from 'vue-router'
+import ExportDialog from '@/components/ExportDialog.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { CLASSIFICATIONS, NOT_CLASSIFIED } from '@/data/reference'
 import { errorMessage } from '@/lib/api'
@@ -11,13 +12,11 @@ import { useBarangays } from '@/composables/useBarangays'
 import { useLgu } from '@/composables/useLgu'
 import { useParcelStore } from '@/stores/parcels'
 import { useSessionStore } from '@/stores/session'
-import { useToastStore } from '@/stores/toast'
 
 const router = useRouter()
 const route = useRoute()
 const store = useParcelStore()
 const session = useSessionStore()
-const toast = useToastStore()
 const { barangays } = useBarangays()
 const { lgu } = useLgu()
 
@@ -50,6 +49,12 @@ const filtered = computed(() => Object.values(filters).some((v) => v !== '' && v
 const STATUSES = Object.keys(ASSESSMENT_LABELS) as AssessmentCode[]
 const m2 = (v: number | null) => (v === null ? '—' : `${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m²`)
 
+// Export (plan Day 46) uses the list's filters, typed search included.
+const exporting = ref(false)
+const exportSummary = computed(() =>
+  filtered.value ? `The ${rows.value.length.toLocaleString()}${query.hasNextPage.value ? '+' : ''} parcels matching the current search and filters.` : 'All parcels of your LGU (retired ones left out).',
+)
+
 function open(id: number) {
   store.focus(id)
   router.push({ name: 'tax-map' })
@@ -63,7 +68,7 @@ function open(id: number) {
         <h1>Parcels</h1>
         <div class="mute small">Parcel registry · select a row to open it on the map</div>
       </div>
-      <button class="btn" :disabled="!rows.length" @click="toast.show('Exports to GeoJSON, Shapefile, KML, CSV and Excel arrive on plan Day 46')">Export</button>
+      <button class="btn" :disabled="!rows.length" @click="exporting = true">Export</button>
     </div>
     <div class="card">
       <div class="chead">
@@ -128,6 +133,7 @@ function open(id: number) {
         </div>
       </div>
     </div>
+    <ExportDialog v-model:open="exporting" :filters="{ ...filters }" :summary="exportSummary" />
   </div>
 </template>
 

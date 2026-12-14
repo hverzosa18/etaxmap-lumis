@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useRouter } from 'vue-router'
 import StatusBadge, { type Tone } from '@/components/StatusBadge.vue'
+import ScanPanel from '@/components/imports/ScanPanel.vue'
 import { errorMessage, fieldErrors } from '@/lib/api'
 import { ACCEPT, FORMAT_LABELS, RUNNING, STATUS_LABELS, isTable, listImports, mayNeedSrs, uploadImport, type ImportStatus } from '@/lib/imports'
 
@@ -136,6 +137,8 @@ const isZip = (name: string) => /\.zip$/i.test(name)
         </table>
       </div>
     </div>
+
+    <ScanPanel :srs-options="srsOptions" />
   </div>
 </template>
 

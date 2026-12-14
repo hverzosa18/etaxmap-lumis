@@ -4,12 +4,15 @@ import { errorMessage } from '@/lib/api'
 import { fetchParcelMap, type ParcelMap } from '@/lib/parcels'
 import { MIN_PARCEL_ZOOM, needsLoad, padBox, type Box, type Loaded } from '@/lib/viewport'
 
+/** Zoom levels of detail dropped in low-bandwidth mode. */
+const COARSE_LEVELS = 2
+
 /**
  * Parcels for the visible part of the map (plan Day 21). Loads after the map stops moving
  * (debounced), asks for the view plus a margin, cancels a request the user has moved away
  * from, and skips requests the loaded data already covers.
  */
-export function useViewportParcels(delayMs = 250) {
+export function useViewportParcels(delayMs = 250, coarse: () => boolean = () => false) {
   const data = shallowRef<ParcelMap | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
@@ -39,7 +42,11 @@ export function useViewportParcels(delayMs = 250) {
     const wanted: Loaded = { box: padBox(view), zoom: Math.floor(zoom) }
     loading.value = true
     try {
-      data.value = await fetchParcelMap(wanted.box, wanted.zoom, controller.signal)
+      // Low-bandwidth mode (plan Day 50) asks for shapes simplified as for two zoom levels
+      // out: about a third of the coordinates, still accurate to a couple of screen pixels.
+      // Saving and editing always load the full shape of one parcel.
+      const detail = coarse() ? wanted.zoom - COARSE_LEVELS : wanted.zoom
+      data.value = await fetchParcelMap(wanted.box, detail, controller.signal)
       loaded = wanted
       error.value = null
     } catch (e) {

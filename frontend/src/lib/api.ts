@@ -163,6 +163,11 @@ export interface LguConfig {
   active_smv: { ordinance_no: string; effective_year: number } | null
   /** Warn when a parcel's mapped and titled areas differ by more than this percentage. */
   mapping: { area_tolerance_percent: number; overlap_tolerance_sqm?: number }
+  /** Tax map colours by status (plan Day 47). */
+  map_colors: {
+    assessment: Record<'draft' | 'unassessed' | 'for_appraisal' | 'assessed', string>
+    tax: Record<'paid' | 'unpaid' | 'delinquent' | 'none', string>
+  }
 }
 
 export interface ApiLguDetail {

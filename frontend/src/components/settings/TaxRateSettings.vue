@@ -44,7 +44,8 @@ async function save() {
       tax_rates: { basic_percent: num(d.basic), sef_percent: num(d.sef) },
       machinery: { depreciation_percent_per_year: num(d.dep), minimum_residual_percent: num(d.residual) },
       active_smv: d.ordinance.trim() ? { ordinance_no: d.ordinance.trim(), effective_year: Number(d.year) } : null,
-      mapping: { area_tolerance_percent: num(d.tolerance) ?? 10 },
+      // Keep the mapping settings this tab does not show (overlap tolerance).
+      mapping: { ...lgu.value.config.mapping, area_tolerance_percent: num(d.tolerance) ?? 10 },
     })
     toast.show('Tax rates saved')
   } catch (e) {

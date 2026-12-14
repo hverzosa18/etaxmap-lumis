@@ -14,3 +14,5 @@ Artisan::command('inspire', function () {
 Schedule::command('backup:clean')->dailyAt('01:30')->timezone('Asia/Manila')->onOneServer();
 Schedule::command('backup:run --only-db')->dailyAt('02:00')->timezone('Asia/Manila')->onOneServer();
 Schedule::command('backup:monitor')->dailyAt('07:00')->timezone('Asia/Manila')->onOneServer();
+// Parcel exports are kept a week (plan Day 46).
+Schedule::command('exports:prune')->dailyAt('03:00')->timezone('Asia/Manila')->onOneServer();

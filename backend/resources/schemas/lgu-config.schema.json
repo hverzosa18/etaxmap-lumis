@@ -101,6 +101,39 @@
           "type": "number", "minimum": 0, "maximum": 100
         }
       }
+    },
+    "map_colors": {
+      "description": "Tax map fill colours by assessment and tax status (plan Day 47). Class colours are in classifications.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assessment", "tax"],
+      "properties": {
+        "assessment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["draft", "unassessed", "for_appraisal", "assessed"],
+          "properties": {
+            "draft": { "$ref": "#/$defs/color" },
+            "unassessed": { "$ref": "#/$defs/color" },
+            "for_appraisal": { "$ref": "#/$defs/color" },
+            "assessed": { "$ref": "#/$defs/color" }
+          }
+        },
+        "tax": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["paid", "unpaid", "delinquent", "none"],
+          "properties": {
+            "paid": { "$ref": "#/$defs/color" },
+            "unpaid": { "$ref": "#/$defs/color" },
+            "delinquent": { "$ref": "#/$defs/color" },
+            "none": { "$ref": "#/$defs/color" }
+          }
+        }
+      }
     }
+  },
+  "$defs": {
+    "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
   }
 }

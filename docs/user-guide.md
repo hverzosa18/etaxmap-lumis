@@ -86,6 +86,7 @@ Do this once, before anyone imports or draws parcels. Open **LGU Settings** from
 | **PIN format** | The digit layout of your PINs, for example province (3), municipality or city (2), barangay (3), section (2), parcel (3). Reorder segments with the arrows and set each one's number of digits; the template at the top shows the result. Barangay, section and parcel are required. Check it against one of your existing Tax Declarations. |
 | **PIN codes** | The fixed parts of each PIN: codes the whole LGU shares (for example the city code) and each barangay's own codes (barangay, and district if your format has one). The PIN generator joins them with the section and the next parcel number, so a barangay missing a code cannot get new PINs. In San Juan the second segment is labelled *municipality* but holds the district (01 or 02); you can rename it in **PIN format**. |
 | **Classification codes** | Your property classes: a short code (R, C, I, A, S…), the name, and the colour used on the map. Codes must be unique. |
+| **Map colours** | The colours of each assessment status and tax status on the Tax Map (the class colours are set with the classification codes). **Use default colours** brings back the originals. |
 | **Tax rates** | Basic RPT (up to 2%) and SEF (up to 1%) rates, the active SMV ordinance and its effective year, machinery depreciation and minimum residual value |
 | **Users & roles** | Add staff, give each a role, reset passwords and deactivate people who leave (see below) |
 | **Barangays** | Your barangays and whether each has a boundary on the map: **Uploaded** (official file), **Traced (provisional)** (drawn from your parcels until the official file is uploaded) or **Not uploaded**. Upload boundaries here (see below). |
@@ -143,14 +144,17 @@ The Tax Map is where parcels are viewed and, later, drawn and edited.
 
 Tick or untick a layer to show or hide it.
 
-- **Parcels** appear when you zoom in to street level (zoom 17 or closer); further out, the map says *Zoom in to see parcels*. Only the parcels around what you are looking at are loaded, so the map stays quick on a slow connection. The number beside the layer is how many are loaded.
+- **Parcels** are shown in two ways. Zoomed in to street level (zoom 17 or closer), only the parcels around what you are looking at are loaded, with their full shapes, labels and drawing tools; the number beside the layer is how many are loaded. Further out, or where there are too many parcels in view, the map shows an **overview**: the parcels come as small pre-drawn map tiles, coloured the same way. Click a parcel in the overview to see its details; zoom in further to draw or edit. Below city level (zoom 12) the map says *Zoom in to see parcels*.
+- **Roads and names** lays street lines and names over the scans and the satellite image. It shows *Not set up* until your provider is configured (see the setup guide).
 - **City boundary** is the edge of your city or municipality: all barangay outlines merged into one.
 - **Barangay boundary** shows each barangay's outline, with its name. On your first visit the map opens framed on your barangays.
 - While some outlines are only traced from parcels, a note under the layers says so. Traced outlines follow the parcels, not the legal boundary; uploading the official file replaces them.
 - **Tax map sections** shows the index map divisions inside each barangay, labelled S01, S02… when you zoom in. Outlines traced from parcels are dotted (provisional); outlines drawn by hand are dashed.
 - **Buildings** and **Businesses** come in later phases.
 
-**Base map:** choose **Street** (OpenStreetMap) or **None**. **Satellite** waits on the imagery licence.
+**Base map:** choose **Street** (OpenStreetMap), **Satellite** or **None**. Satellite is available once the imagery provider is configured; until then the button is greyed out.
+
+**Scanned maps.** Old cadastral or tax maps scanned and placed on the map (see *Scanned maps* in section 8) are listed under **Scanned maps**. Tick one to show it under the parcels, and drag its slider to make it more or less see-through, so you can compare the old drawing with today's parcels.
 
 ### Colour by
 
@@ -158,7 +162,7 @@ Tick or untick a layer to show or hide it.
 - **Assessment:** Assessed, For appraisal, Unassessed, Draft.
 - **Tax status:** Paid, Unpaid, Delinquent. Shown only to Assessors and the Treasurer.
 
-The legend in the bottom-left corner explains the colours. A dashed outline means a **draft** parcel that has no PIN yet.
+The legend in the bottom-left corner explains the colours, with the number of parcels of each kind among those loaded. A dashed outline means a **draft** parcel that has no PIN yet. A System Admin can change the colours in **LGU Settings → Map colours**.
 
 ### Selecting a parcel
 
@@ -189,7 +193,7 @@ Every save is recorded with your name and the time. To change a parcel's shape, 
 
 ### Low-bandwidth mode
 
-On a slow connection, turn on **Low-bandwidth mode** to hide parcel labels and the base map. Parcel numbers (the last three digits of the PIN) appear on each parcel when you zoom in very close.
+On a slow connection, turn on **Low-bandwidth mode**. The map then asks for simpler parcel shapes (still accurate to a couple of screen pixels), and hides parcel labels, the base map, scanned maps and the roads layer. Editing a parcel always uses its full shape. The setting is remembered on this computer or tablet. Parcel numbers (the last three digits of the PIN) appear on each parcel when you zoom in very close, when low-bandwidth mode is off.
 
 ### Drawing tools
 
@@ -222,7 +226,19 @@ The parcel registry as a table: PIN, barangay, lot and block, declared owner, cl
 - Use the **barangay**, **class** and **status** lists to narrow the list. Choose **Not classified** in the class list to find parcels that still need a class. Their remarks may explain more, e.g. which PIN a parcel shared in the old system.
 - The first 50 parcels are shown; **Show 50 more** loads the next ones.
 - Select a row (or press Enter on it) to open that parcel on the Tax Map.
-- **Export** (Coming) saves the filtered list as GeoJSON, Shapefile, KML, CSV or Excel.
+- **Export** saves the parcels matching your filters as a file (see below).
+
+### Exporting parcels
+
+1. Filter the list to the parcels you want (or none for all of them), then choose **Export**.
+2. Pick a format:
+   - **GeoJSON**: shapes and details, for web maps and QGIS.
+   - **Shapefile (zip)**: for QGIS, ArcGIS and most GIS software; coordinates in longitude and latitude (WGS 84).
+   - **KML**: for Google Earth. Holds only parcels that have a shape.
+   - **CSV** or **Excel**: the details as a table, with each shape as text, for spreadsheets.
+3. Choose **Export**. The file is prepared in the background, usually in a few seconds; the dialog lists your recent exports and shows **Download** when it is ready. You can close the dialog and come back.
+
+Each file has the PIN, barangay, section, lot, block, survey and title numbers, owner, class, assessment status, areas, remarks and the date last changed. Tax status is included only for Assessors and the Treasurer. Exports are kept for **7 days** and then deleted; only you can see and download your own.
 
 ---
 
@@ -252,6 +268,16 @@ Files can be up to 200 MB.
 4. **Import.** Choose **Import** and confirm. The rows are saved in one step: if anything fails, nothing is saved. New parcels start as **drafts**; owners are matched by name or added. Afterwards, *See the new parcels* opens the Parcels list filtered to this import, and PIN Assignment gives PINs to the ones without.
 
 An import that has not been imported yet can be deleted with its file. Every change an import makes is recorded in the parcels' change history under your name.
+
+### Scanned maps
+
+At the bottom of the Import Data page you can place scanned paper maps (old tax maps, cadastral sheets) on the Tax Map, to compare them with the parcels.
+
+1. The scan must be **georeferenced**: a GeoTIFF, or a zip holding the image (TIFF, JPEG or PNG) with its world file (.tfw, .jgw, .pgw or .wld) or .aux.xml. Georeference it first in QGIS (Raster → Georeferencer) if it is a plain picture. Up to 200 MB.
+2. Give it a name and, if the file does not say its coordinate system (a world file never does), choose it, as for imports (Metro Manila is usually **PRS92 zone 3**).
+3. Choose **Upload**. The scan is cut into map tiles in the background; when it says **Ready**, **View on map** opens the Tax Map on it.
+
+You can rename or remove a scan. Everyone who can see the Tax Map sees the scans; only System Admins and Tax Mappers can add or remove them.
 
 ---
 

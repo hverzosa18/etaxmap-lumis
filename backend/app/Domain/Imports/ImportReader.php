@@ -44,7 +44,7 @@ final class ImportReader
     private const CHUNK = 500;
 
     /** Philippines in longitude/latitude, with a margin. */
-    private const PH = [114.0, 4.0, 127.5, 22.0];
+    public const PH = [114.0, 4.0, 127.5, 22.0];
 
     public static function format(string $originalName): ?string
     {
