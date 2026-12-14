@@ -20,6 +20,8 @@ class BarangayResource extends JsonResource
             'has_boundary' => (bool) ($this->getAttribute('has_boundary') ?? false),
             // 'uploaded' (official file) or 'traced' (provisional, drawn from parcels).
             'boundary_source' => $this->getAttribute('boundary_source'),
+            // Fixed PIN segments of this barangay (plan Day 38).
+            'pin_codes' => (object) ($this->pin_codes ?? []),
             // Inventory counts are filled in once parcels exist (plan Day 73).
             'parcels' => 0,
             'parcels_without_pin' => 0,

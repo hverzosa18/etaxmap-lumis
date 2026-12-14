@@ -84,6 +84,7 @@ Do this once, before anyone imports or draws parcels. Open **LGU Settings** from
 |---|---|
 | **LGU profile** | Your income class, the name of the assessor's office, and the logo or official seal (PNG or JPEG, up to 2 MB) shown in the header. The LGU name, type, region, province and PSGC code are set by the platform administrator; ask them if one is wrong. |
 | **PIN format** | The digit layout of your PINs, for example province (3), municipality or city (2), barangay (3), section (2), parcel (3). Reorder segments with the arrows and set each one's number of digits; the template at the top shows the result. Barangay, section and parcel are required. Check it against one of your existing Tax Declarations. |
+| **PIN codes** | The fixed parts of each PIN: codes the whole LGU shares (for example the city code) and each barangay's own codes (barangay, and district if your format has one). The PIN generator joins them with the section and the next parcel number, so a barangay missing a code cannot get new PINs. In San Juan the second segment is labelled *municipality* but holds the district (01 or 02); you can rename it in **PIN format**. |
 | **Classification codes** | Your property classes: a short code (R, C, I, A, S…), the name, and the colour used on the map. Codes must be unique. |
 | **Tax rates** | Basic RPT (up to 2%) and SEF (up to 1%) rates, the active SMV ordinance and its effective year, machinery depreciation and minimum residual value |
 | **Users & roles** | Add staff, give each a role, reset passwords and deactivate people who leave (see below) |
@@ -146,7 +147,8 @@ Tick or untick a layer to show or hide it.
 - **City boundary** is the edge of your city or municipality: all barangay outlines merged into one.
 - **Barangay boundary** shows each barangay's outline, with its name. On your first visit the map opens framed on your barangays.
 - While some outlines are only traced from parcels, a note under the layers says so. Traced outlines follow the parcels, not the legal boundary; uploading the official file replaces them.
-- **Tax map sections**, **Buildings** and **Businesses** come in later phases.
+- **Tax map sections** shows the index map divisions inside each barangay, labelled S01, S02… when you zoom in. Outlines traced from parcels are dotted (provisional); outlines drawn by hand are dashed.
+- **Buildings** and **Businesses** come in later phases.
 
 **Base map:** choose **Street** (OpenStreetMap) or **None**. **Satellite** waits on the imagery licence.
 
@@ -176,12 +178,14 @@ The mapped area is computed by the system from the parcel's shape. When it diffe
 Encoders, Tax Mappers and Assessors see **Edit parcel** below the details. You can change the barangay, lot, block, survey and title numbers, declared owner, classification, titled area, assessment status and remarks.
 
 - **Declared owner:** type part of the name; spelling mistakes are fine. Choose a match, or **Add as new owner** if the person or company is not listed yet. Check the matches first, to avoid entering the same owner twice.
-- **PIN:** only Tax Mappers and Assessors can change it. It must follow your LGU's PIN format, and no two parcels can share one.
+- **PIN:** only an Assessor can type or change a PIN here. Everyone else gives PINs on the **PIN Assignment** screen. A PIN must follow your LGU's format, and no two parcels can share one.
 - **Assessed** status is set when a FAAS is approved, not by hand.
 - Problems are shown under the field to fix. Nothing is saved until every field is right.
 - **If someone else saved the same parcel while you were editing,** your changes are not saved, so theirs are not overwritten. Choose **Load their version** and make your change again.
 
 Every save is recorded with your name and the time. To change a parcel's shape, use **Edit shape** in the drawing tools (below).
+
+**Retired parcels.** A parcel replaced by a split or merge stays on record with its PIN, marked **Retired**, with links to the parcels that replaced it. It is read-only and no longer on the map. Parcels made by a split or merge link back to where they came from.
 
 ### Low-bandwidth mode
 
@@ -196,7 +200,8 @@ Tax Mappers and Assessors can draw and edit shapes. Everyone can select parcels 
 | **Select** | Pick a parcel to see its details. |
 | **Draw parcel** | Click on the map to place each corner, then click the first corner to finish. Adjust corners if needed, check the barangay, and select **Save as draft**. The barangay is filled in from the barangay outline the shape lies in. The lot number and class are optional, and the PIN is given later in PIN Assignment. |
 | **Edit shape** | Select a parcel, then choose **Edit shape**. Drag a corner to move it, drag the small point in the middle of an edge to add a corner, and right-click a corner to remove it. **Move shape** moves the whole parcel. **Undo** (or Ctrl+Z) steps back. **Save shape** keeps the change; **Cancel** or Esc leaves it as it was. Draft parcels can be deleted here, after you confirm. |
-| **Split**, **Merge** | Coming next (subdivision and consolidation). |
+| **Split** | Subdivision. Select a parcel, then choose **Split**. Draw a line across it: click outside the parcel, click across it, and click the last point again to finish. Draw more lines for more pieces. The card shows each piece's area and the map shows them in colours. **Remove last line** (or Ctrl+Z) takes a line back. **Split into…** asks you to confirm, then saves the pieces as draft parcels without PINs. They keep the parcel's barangay, section, class and owner. The parcel itself is retired and its PIN is never given out again. |
+| **Merge** | Consolidation. Choose **Merge**, then click neighbouring parcels in one barangay; click a parcel again to take it out (the selected parcel is added first). The card shows the merged area. Small gaps under half a metre between the parcels are closed; parcels further apart cannot be merged. **Merge** saves one draft parcel without a PIN, with the largest parcel's details; the owner and block carry over only if all the parcels share them. The merged parcels are retired. |
 | **Measure** | **Distance**: click points along a line, then click the last point again to finish. **Area**: click the corners, then click the first one. Results stay on the map until you select **Clear**. Nothing is saved. |
 
 **Snapping** pulls the corner you are placing or dragging onto the nearest corner or edge of a neighbouring parcel. Turn it off for free drawing. The slider sets how close the pointer must be, in screen pixels; the text under **Snapping** says how far that reaches on the ground at the current zoom.
@@ -232,14 +237,27 @@ Brings your existing tax map and records into the system in four steps. Nothing 
 
 ---
 
-## 9. PIN Assignment (Coming)
+## 9. PIN Assignment
 
-Gives draft parcels their Property Index Number.
+Gives parcels their Property Index Number (PIN). Tax Mappers and Assessors use it. The top of the page shows your LGU's PIN layout, for example `PPP-MM-BBB-SS-NNN`: province or city, municipality or district, barangay, section, and parcel number.
 
-- The list on the left shows parcels without a PIN.
-- The system suggests the **next free number** in the parcel's section. Two people can never receive the same number.
-- **Manual override** lets you enter a specific number, for example to match an existing Tax Declaration. You must give a reason, and the Assessor must approve it.
-- **Retired PINs** lists PINs taken out of use by splits and merges. They are never reused.
+**Needs a PIN** lists parcels without one: drawn parcels and those made by a split or merge. Filter by barangay and section.
+
+- Each row shows the **suggested PIN**: the barangay's codes, the parcel's section, and the next number in that section. Select **Assign** to give it. Tick several rows and choose **Assign suggested PINs** to do many at once (up to 200).
+- Numbers are handed out one at a time, so two people assigning at once never get the same one. A number once used, even by a retired parcel, is never given out again.
+- If a row says *Cannot make a PIN yet*, it says what is missing: the parcel has no section (set it in **Edit parcel**, or draw the section's outline), or the barangay has no code (ask your System Admin to fill in **LGU Settings → PIN codes**).
+- **Other PIN…** lets you enter a specific PIN, for example to match an existing Tax Declaration, with a reason. A Tax Mapper's request goes to an Assessor; an Assessor's own PIN is set at once. The PIN must follow the format, match the parcel's barangay, and never have been used.
+
+**Requests** lists PINs typed by hand. Assessors **Approve** (which sets the PIN) or **Reject** them, with a note; a rejection needs one so the requester knows what to fix. The tab shows how many are waiting.
+
+**Retired PINs** lists parcels replaced by a split or merge, with the parcels that replaced them. Select one of those to open it on the map.
+
+**Sections** lists the tax map sections (index map divisions) of each barangay, with how many parcels each has and how many still lack a PIN.
+
+- **Trace from parcels** creates the sections your parcels' section numbers name and draws provisional outlines for them.
+- **Add section** adds one by number and opens the map to draw its outline. **Draw outline** / **Edit outline** opens the outline on the Tax Map; saving it makes it a drawn outline, which tracing again never changes.
+- A drawn parcel takes the section its outline lies in.
+- **Remove** is offered only for sections without parcels.
 
 ---
 

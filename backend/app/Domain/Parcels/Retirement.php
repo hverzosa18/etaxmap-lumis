@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Domain\Parcels;
+
+use App\Models\Parcel;
+use Illuminate\Support\Facades\DB;
+
+/** Retiring parcels replaced by a split or merge, and recording the lineage (plan Days 36-37, 40). */
+final class Retirement
+{
+    /** Refuses a parcel that is retired or changed since the client loaded it. */
+    public static function check(Parcel $parcel, int $version): void
+    {
+        if ($parcel->isRetired()) {
+            abort(422, Retirement::name($parcel).' was already replaced by a split or merge.');
+        }
+        if ($parcel->version !== $version) {
+            abort(409, 'Someone else changed '.Retirement::name($parcel).' since you opened it. Reload it, then try again.');
+        }
+        if ($parcel->geom === null) {
+            abort(422, Retirement::name($parcel).' has no shape on the map yet.');
+        }
+    }
+
+    /**
+     * @param  list<Parcel>  $parents
+     * @param  list<Parcel>  $children
+     */
+    public static function retire(array $parents, array $children, string $kind, ?int $userId): void
+    {
+        foreach ($parents as $parent) {
+            $parent->retired_at = now();
+            $parent->save();
+            foreach ($children as $child) {
+                DB::table('parcel_lineage')->insert([
+                    'lgu_id' => $parent->lgu_id,
+                    'parent_id' => $parent->id,
+                    'child_id' => $child->id,
+                    'kind' => $kind,
+                    'created_by' => $userId,
+                    'created_at' => now(),
+                ]);
+            }
+        }
+    }
+
+    /** "PIN 116-01-003-02-064", or "draft parcel #12" for one without a PIN. */
+    public static function name(Parcel $parcel): string
+    {
+        return $parcel->pin !== null ? "PIN {$parcel->pin}" : "draft parcel #{$parcel->id}";
+    }
+}

@@ -70,3 +70,25 @@ legal boundaries.
    GeoJSON. Check the matches and save (see the user guide).
 3. Uploaded barangays show as **Uploaded**. The **City boundary** stops being provisional once
    every barangay has an uploaded outline.
+
+## Tax map sections and PIN codes (plan Week 7)
+
+PINs need two things the old GIS app did not store: each barangay's PIN codes and the outline of each tax map section. Both can be filled from the imported parcels.
+
+```bash
+# Codes from existing PINs: a value every barangay shares becomes the LGU's code, the rest each barangay's own
+docker compose exec app php artisan pins:learn-codes --dry-run
+docker compose exec app php artisan pins:learn-codes
+
+# Sections named by the parcels' section numbers, with outlines traced from the parcels
+docker compose exec app php artisan sections:trace --dry-run
+docker compose exec app php artisan sections:trace
+```
+
+Both take `--lgu=` (the LGU's PSGC code; San Juan, 1381400000, by default) and `--replace`.
+
+- `pins:learn-codes` takes the most common value of each fixed PIN segment per barangay. Without `--replace` it fills only missing codes. For San Juan it gives city code 116 for the whole LGU, and the district (01/02) and barangay code for each barangay. San Juan's second segment is labelled *municipality* in the PIN format but holds the district.
+- `sections:trace` adds a section for every barangay and section number found among active parcels, then traces the outlines that are missing, splitting each barangay between its sections (Voronoi cells of points along the parcel edges, clipped to the barangay and simplified by 2 m). Outlines drawn by hand are never changed; `--replace` redraws traced ones. A section whose parcels lie outside the barangay outline is left without one, and listed.
+- On the San Juan data: 168 sections, 167 outlines (566 ha, the same as the barangays). Little Baguio section 10 has none: its one parcel lies outside the barangay outline.
+
+Staff can also run the trace from **PIN Assignment → Sections → Trace from parcels**, and correct any outline there.

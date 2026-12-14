@@ -49,7 +49,7 @@ Tests use a separate database (`etaxmap_test`), so running them never wipes your
 
 ## Where things stand
 
-Phase 1 of the plan (Days 1–30) is built: sign-in, roles, tenant isolation, LGU settings, barangays, user management, the owner and parcel data model with its API, and the Tax Map and Parcels screens working on it (view, search, edit, change history), with rate limits and nightly backups. What the Phase 1 gate still needs from people is in [docs/phase-1-gate.md](docs/phase-1-gate.md). Drawing and splitting parcels come in Phase 2. See the [user guide](docs/user-guide.md) for what each screen does.
+Phase 1 of the plan (Days 1–30) is built: sign-in, roles, tenant isolation, LGU settings, barangays, user management, the owner and parcel data model with its API, and the Tax Map and Parcels screens working on it (view, search, edit, change history), with rate limits and nightly backups. What the Phase 1 gate still needs from people is in [docs/phase-1-gate.md](docs/phase-1-gate.md). Phase 2 is under way: drawing tools (Week 6) and split, merge and PINs (Week 7). See the [user guide](docs/user-guide.md) for what each screen does.
 
 | Module | State |
 |---|---|
@@ -63,11 +63,13 @@ Phase 1 of the plan (Days 1–30) is built: sign-in, roles, tenant isolation, LG
 | Change history | Each parcel's History tab: who changed what and when, from the audit log, in names rather than ids; tax status changes only for those allowed to see them |
 | Old GIS app import | `php artisan parcels:import-legacy` brings in the 9,842 parcels of San Juan's earlier GIS app from its database dump: PINs padded to the format, barangays matched by name, shapes repaired, with a dry run and a report. Parcels without a class show as Not classified: see [docs/legacy-import.md](docs/legacy-import.md) |
 | Drawing tools | Draw new parcels (saved as drafts in the barangay they lie in), edit shapes with corner editing, move and undo, snapping to neighbours with an adjustable distance, overlap checks that highlight overlaps and need confirming, earlier shapes kept on every change, and a distance/area measure tool (Leaflet-Geoman) |
+| Split and merge | Split a parcel with one or more lines (PostGIS `ST_Split`) or merge neighbours in one barangay (`ST_Union`, closing gaps under 0.5 m), in one transaction with a version check. The new parcels are drafts without PINs; the old ones are retired, not deleted, and `parcel_lineage` links parents and children. Retired parcels are read-only and left out of the map and overlap checks. |
+| PINs and sections | `PinGenerator` builds PINs from the LGU's format, LGU and barangay codes, the section and a per-section counter locked with `lockForUpdate()`, so no number is given twice (retired ones included). PIN Assignment screen: suggestions, assign one or many, typed PINs approved by an Assessor, retired PINs, sections. Tax map sections per barangay, drawn by hand or traced from parcels (`php artisan sections:trace`). `php artisan pins:learn-codes` fills the codes from existing PINs. See [docs/barangay-outlines.md](docs/barangay-outlines.md). |
 | Barangay and city outlines | Provisional barangay outlines traced from the parcels (`php artisan barangays:trace-outlines`), replaced by official uploads; the city outline is the barangays merged, on its own map layer: see [docs/barangay-outlines.md](docs/barangay-outlines.md) |
 | Backups | Nightly database backup to object storage, thinned out over time, with a missed-backup check and a tested restore script: see [docs/backups.md](docs/backups.md) |
-| Import, PIN Assignment | Placeholders listing the planned steps (Phase 2) |
+| Import | Placeholder listing the planned steps (Phase 2) |
 | Reports | Parcel inventory table (empty); other reports Phases 7–8 |
-| LGU Settings | Profile and logo, PIN format, classification codes, tax rates (config checked against `backend/resources/schemas/lgu-config.schema.json`), users and roles, barangays with boundary upload (Shapefile or GeoJSON, read by GDAL on the queue) |
+| LGU Settings | Profile and logo, PIN format and codes, classification codes, tax rates (config checked against `backend/resources/schemas/lgu-config.schema.json`), users and roles, barangays with boundary upload (Shapefile or GeoJSON, read by GDAL on the queue) |
 
 ### Barangay list from the PSA
 

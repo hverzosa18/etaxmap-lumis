@@ -11,6 +11,9 @@ use App\Http\Controllers\ParcelController;
 use App\Http\Controllers\ParcelHistoryController;
 use App\Http\Controllers\ParcelMapController;
 use App\Http\Controllers\ParcelShapeController;
+use App\Http\Controllers\ParcelSplitMergeController;
+use App\Http\Controllers\PinController;
+use App\Http\Controllers\SectionController;
 use App\Http\Middleware\ResolveLgu;
 use Illuminate\Support\Facades\Route;
 
@@ -62,6 +65,29 @@ Route::middleware(['auth:sanctum', ResolveLgu::class])->group(function () {
     Route::get('/parcels/{parcel}/history', ParcelHistoryController::class)->whereNumber('parcel')->name('parcels.history');
     Route::patch('/parcels/{parcel}', [ParcelController::class, 'update'])->whereNumber('parcel')->name('parcels.update');
     Route::delete('/parcels/{parcel}', [ParcelController::class, 'destroy'])->whereNumber('parcel')->name('parcels.destroy');
+
+    // Split and merge (plan Days 36-37).
+    Route::post('/parcels/merge', [ParcelSplitMergeController::class, 'merge'])->name('parcels.merge');
+    Route::post('/parcels/{parcel}/split', [ParcelSplitMergeController::class, 'split'])->whereNumber('parcel')->name('parcels.split');
+
+    // PIN assignment (plan Days 38 and 40).
+    Route::get('/pins/pending', [PinController::class, 'pending'])->name('pins.pending');
+    Route::post('/pins/assign', [PinController::class, 'assignMany'])->name('pins.assign-many');
+    Route::get('/pins/retired', [PinController::class, 'retired'])->name('pins.retired');
+    Route::post('/parcels/{parcel}/pin', [PinController::class, 'assign'])->whereNumber('parcel')->name('parcels.pin');
+    Route::post('/parcels/{parcel}/pin-requests', [PinController::class, 'requestPin'])->whereNumber('parcel')->name('parcels.pin-requests');
+    Route::get('/pin-requests', [PinController::class, 'requests'])->name('pin-requests.index');
+    Route::post('/pin-requests/{pinRequest}/approve', [PinController::class, 'approve'])->whereNumber('pinRequest')->name('pin-requests.approve');
+    Route::post('/pin-requests/{pinRequest}/reject', [PinController::class, 'reject'])->whereNumber('pinRequest')->name('pin-requests.reject');
+
+    // Tax map sections (plan Day 39).
+    Route::get('/sections', [SectionController::class, 'index'])->name('sections.index');
+    Route::get('/sections/map', [SectionController::class, 'map'])->name('sections.map');
+    Route::post('/sections', [SectionController::class, 'store'])->name('sections.store');
+    Route::post('/sections/trace', [SectionController::class, 'trace'])->name('sections.trace');
+    Route::get('/sections/{section}', [SectionController::class, 'show'])->whereNumber('section')->name('sections.show');
+    Route::patch('/sections/{section}', [SectionController::class, 'update'])->whereNumber('section')->name('sections.update');
+    Route::delete('/sections/{section}', [SectionController::class, 'destroy'])->whereNumber('section')->name('sections.destroy');
 
     // Users of the signed-in System Admin's LGU (plan Day 15).
     Route::get('/users', [UserController::class, 'index'])->name('users.index');

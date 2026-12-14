@@ -3,6 +3,7 @@ import { computed, ref, type Component } from 'vue'
 import BarangaySettings from '@/components/settings/BarangaySettings.vue'
 import ClassificationSettings from '@/components/settings/ClassificationSettings.vue'
 import PinFormatSettings from '@/components/settings/PinFormatSettings.vue'
+import PinCodeSettings from '@/components/settings/PinCodeSettings.vue'
 import ProfileSettings from '@/components/settings/ProfileSettings.vue'
 import TaxRateSettings from '@/components/settings/TaxRateSettings.vue'
 import UserSettings from '@/components/settings/UserSettings.vue'
@@ -15,6 +16,7 @@ const { isLoading, isError } = useLgu()
 const SECTIONS: Array<{ name: string; component: Component; permission?: string }> = [
   { name: 'LGU profile', component: ProfileSettings },
   { name: 'PIN format', component: PinFormatSettings },
+  { name: 'PIN codes', component: PinCodeSettings },
   { name: 'Classification codes', component: ClassificationSettings },
   { name: 'Tax rates', component: TaxRateSettings },
   { name: 'Users & roles', component: UserSettings, permission: 'users.manage' },

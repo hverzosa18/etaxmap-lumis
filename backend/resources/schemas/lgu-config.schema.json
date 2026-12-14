@@ -14,6 +14,17 @@
       "required": ["separator", "segments"],
       "properties": {
         "separator": { "type": "string", "enum": ["-", ""] },
+        "codes": {
+          "description": "Fixed segments shared by every barangay, e.g. {\"province\": \"116\"} (plan Day 38). Barangays have their own in barangays.pin_codes.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "province": { "type": "string", "pattern": "^[0-9]{1,5}$" },
+            "municipality": { "type": "string", "pattern": "^[0-9]{1,5}$" },
+            "district": { "type": "string", "pattern": "^[0-9]{1,5}$" },
+            "barangay": { "type": "string", "pattern": "^[0-9]{1,5}$" }
+          }
+        },
         "segments": {
           "type": "array",
           "minItems": 3,

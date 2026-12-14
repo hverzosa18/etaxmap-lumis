@@ -20,7 +20,7 @@ beforeEach(function () {
     $this->greenhills = Barangay::withoutGlobalScopes()->where('lgu_id', $this->lgu->id)->where('name', 'Greenhills')->sole();
     // Greenhills' outline: a 200 m square from 121.0500, 14.6000.
     DB::update('update barangays set boundary = ST_Multi(ST_GeomFromGeoJSON(?)) where id = ?', [json_encode(drawnLot(121.0500, 14.6000, 200, 200) + ['crs' => ['type' => 'name', 'properties' => ['name' => 'EPSG:4326']]]), $this->greenhills->id]);
-    foreach (['mapper' => Role::TaxMapper, 'encoder' => Role::Encoder] as $key => $role) {
+    foreach (['mapper' => Role::TaxMapper, 'encoder' => Role::Encoder, 'assessor' => Role::Assessor] as $key => $role) {
         $this->{$key} = User::factory()->create(['lgu_id' => $this->lgu->id]);
         $this->{$key}->setLguRole($role);
     }
@@ -64,7 +64,7 @@ it('still needs a barangay and class for a parcel without a shape', function () 
 });
 
 it('refuses an overlapping shape with the overlaps, and saves it once accepted', function () {
-    $this->actingAs($this->mapper)->postJson('/api/parcels', ['geometry' => drawnLot(121.0510, 14.6005), 'pin' => '137-14-021-01-001'])->assertCreated();
+    $this->actingAs($this->assessor)->postJson('/api/parcels', ['geometry' => drawnLot(121.0510, 14.6005), 'pin' => '137-14-021-01-001'])->assertCreated();
     // 10 m east: overlaps the first lot by 10 × 25 = 250 m².
     $shifted = drawnLot(eastOf(121.0510, 10), 14.6005);
 

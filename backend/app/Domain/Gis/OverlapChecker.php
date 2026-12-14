@@ -23,7 +23,7 @@ class OverlapChecker
             hits AS (
                 SELECT p.id, p.pin, ST_CollectionExtract(ST_Intersection(ST_MakeValid(p.geom), s.g), 3) AS o
                 FROM parcels p, shape s
-                WHERE p.lgu_id = ? AND p.id IS DISTINCT FROM ? AND p.geom && s.g AND ST_Intersects(p.geom, s.g)
+                WHERE p.lgu_id = ? AND p.retired_at IS NULL AND p.id IS DISTINCT FROM ? AND p.geom && s.g AND ST_Intersects(p.geom, s.g)
             )
             SELECT id, pin, ST_Area(o::geography) AS overlap_sqm, ST_AsGeoJSON(o, 7) AS geometry
             FROM hits WHERE NOT ST_IsEmpty(o) AND ST_Area(o::geography) > ?
@@ -68,5 +68,22 @@ class OverlapChecker
             SQL, [$lguId, json_encode($geometry)]);
 
         return $id === null ? null : (int) $id;
+    }
+
+    /**
+     * The number of the section (plan Day 39) of the barangay whose outline holds the shape.
+     *
+     * @param  array<string, mixed>  $geometry  GeoJSON
+     */
+    public static function sectionFor(int $lguId, int $barangayId, array $geometry): ?int
+    {
+        $number = DB::scalar(<<<'SQL'
+            SELECT s.number FROM sections s
+            WHERE s.lgu_id = ? AND s.barangay_id = ? AND s.boundary IS NOT NULL
+              AND ST_Intersects(s.boundary, ST_PointOnSurface(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(?), 4326))))
+            LIMIT 1
+            SQL, [$lguId, $barangayId, json_encode($geometry)]);
+
+        return $number === null ? null : (int) $number;
     }
 }

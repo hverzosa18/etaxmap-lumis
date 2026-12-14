@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Barangays of the signed-in user's LGU (plan Day 13). The BelongsToLgu scope and row-level
@@ -101,7 +102,7 @@ class BarangayController extends Controller
     /** @return Builder<Barangay> */
     private function query(): Builder
     {
-        return Barangay::query()->select('id', 'lgu_id', 'name', 'psgc_code', 'correspondence_code', 'boundary_source')
+        return Barangay::query()->select('id', 'lgu_id', 'name', 'psgc_code', 'correspondence_code', 'boundary_source', 'pin_codes')
             ->selectRaw('boundary is not null as has_boundary');
     }
 
@@ -112,10 +113,23 @@ class BarangayController extends Controller
         $unique = fn (string $column) => Rule::unique('barangays', $column)
             ->where('lgu_id', $lguId)->ignore($barangay?->id);
 
-        return $request->validate([
+        $data = $request->validate([
             'name' => [$barangay ? 'sometimes' : 'required', 'string', 'max:255', $unique('name')],
             'psgc_code' => ['nullable', 'string', 'regex:/^\d{10}$/', $unique('psgc_code')],
             'correspondence_code' => ['nullable', 'string', 'regex:/^\d{9}$/', $unique('correspondence_code')],
-        ]);
+            // The barangay's fixed PIN segments, e.g. {"district": "01", "barangay": "003"} (plan Day 38).
+            'pin_codes' => ['sometimes', 'array'],
+            'pin_codes.*' => ['nullable', 'string', 'regex:/^\d{1,5}$/'],
+        ], ['pin_codes.*.regex' => 'PIN codes are 1 to 5 digits.']);
+        if (isset($data['pin_codes'])) {
+            $keys = ['province', 'municipality', 'district', 'barangay'];
+            $unknown = array_diff(array_keys($data['pin_codes']), $keys);
+            if ($unknown !== []) {
+                throw ValidationException::withMessages(['pin_codes' => 'PIN codes can be set for '.implode(', ', $keys).'.']);
+            }
+            $data['pin_codes'] = array_filter($data['pin_codes'], fn ($v) => $v !== null && $v !== '');
+        }
+
+        return $data;
     }
 }

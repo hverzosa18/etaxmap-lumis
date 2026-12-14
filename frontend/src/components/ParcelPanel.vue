@@ -12,6 +12,7 @@ import { errorMessage } from '@/lib/api'
 import { assessLabel, fetchParcel, taxLabel, type ApiParcel } from '@/lib/parcels'
 import { assessTone, taxTone } from '@/lib/status'
 import { useLgu } from '@/composables/useLgu'
+import { useParcelStore } from '@/stores/parcels'
 import { useSessionStore } from '@/stores/session'
 
 /** The right-hand panel of the tax map: the selected parcel (plan Days 22–23). */
@@ -50,7 +51,12 @@ const className = computed(() => {
   if (code === null) return NOT_CLASSIFIED
   return lgu.value?.config.classifications.find((c) => c.code === code)?.name ?? CLASSIFICATIONS[code as keyof typeof CLASSIFICATIONS]?.name ?? code
 })
-const canEdit = computed(() => session.can('parcels.edit'))
+const retired = computed(() => !!parcel.value?.retired_at)
+const canEdit = computed(() => session.can('parcels.edit') && !retired.value)
+const canAssign = computed(() => session.can('pins.assign') && !retired.value)
+const store = useParcelStore()
+const kindLabel = (k: string | null) => (k === 'merge' ? 'merge' : 'split')
+const date = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' })
 
 function onSaved(p: ApiParcel) {
   editing.value = false
@@ -79,6 +85,18 @@ function onSaved(p: ApiParcel) {
           <StatusBadge v-if="parcel.tax_status" :tone="taxTone[taxLabel(parcel.tax_status)]">Tax {{ taxLabel(parcel.tax_status).toLowerCase() }}</StatusBadge>
           <StatusBadge>{{ className }}</StatusBadge>
           <StatusBadge v-if="parcel.warnings.length" tone="warn">Check area</StatusBadge>
+          <StatusBadge v-if="retired" tone="bad">Retired</StatusBadge>
+        </div>
+        <div v-if="retired" class="lineage retired" role="note">
+          Replaced on {{ date(parcel.retired_at!) }} by a {{ kindLabel(parcel.children?.[0]?.kind ?? null) }}. Kept for the record; it cannot be edited.
+          <span v-if="parcel.children?.length" class="links">
+            New:
+            <button v-for="c in parcel.children" :key="c.id" class="lk mono" @click="store.focus(c.id)">{{ c.pin ?? `draft #${c.id}` }}</button>
+          </span>
+        </div>
+        <div v-if="parcel.parents?.length" class="lineage">
+          From a {{ kindLabel(parcel.parents[0]!.kind) }} of
+          <button v-for="p in parcel.parents" :key="p.id" class="lk mono" @click="store.focus(p.id)">{{ p.pin ?? `draft #${p.id}` }}</button>
         </div>
       </div>
 
@@ -95,8 +113,9 @@ function onSaved(p: ApiParcel) {
         </div>
 
         <div class="pfoot">
-          <RouterLink v-if="!parcel.pin" class="btn g" to="/pin-assignment">Assign PIN</RouterLink>
+          <RouterLink v-if="!parcel.pin && canAssign" class="btn g" to="/pin-assignment">Assign PIN</RouterLink>
           <button v-if="canEdit" class="btn p" @click="editing = true">Edit parcel</button>
+          <span v-else-if="retired" class="mute small">Retired parcels are read-only.</span>
           <span v-else class="mute small">You can view this parcel. Editing needs the Encoder, Tax Mapper or Assessor role.</span>
         </div>
       </template>
@@ -110,6 +129,10 @@ function onSaved(p: ApiParcel) {
 .row { display: flex; align-items: center; }
 .right { margin-left: auto; }
 .pin { font: 500 21px var(--mono); color: var(--head); }
+.lineage { font-size: 12px; line-height: 1.5; color: var(--head); }
+.lineage.retired { background: var(--redBg); color: var(--red); padding: 8px 10px; border-radius: 6px; }
+.links { display: block; }
+.lk { border: 0; background: none; padding: 0 4px; color: var(--blue); text-decoration: underline; cursor: pointer; font-size: 12px; }
 .badges { display: flex; gap: 6px; flex-wrap: wrap; }
 .ptabs { display: flex; padding: 0 10px; border-bottom: 1px solid var(--line); }
 .ptabs button {

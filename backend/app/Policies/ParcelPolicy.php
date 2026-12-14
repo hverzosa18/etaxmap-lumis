@@ -27,14 +27,21 @@ class ParcelPolicy
         return $user->lgu_id !== null && $user->can(Permission::EditParcelGeometry->value);
     }
 
+    /** Parcels retired by a split or merge are kept as they were: read-only. */
     public function update(User $user, Parcel $parcel): bool
     {
-        return $user->lgu_id === $parcel->lgu_id && $user->can(Permission::EditParcelDetails->value);
+        return $user->lgu_id === $parcel->lgu_id && ! $parcel->isRetired() && $user->can(Permission::EditParcelDetails->value);
     }
 
     public function updateGeometry(User $user, Parcel $parcel): bool
     {
-        return $user->lgu_id === $parcel->lgu_id && $user->can(Permission::EditParcelGeometry->value);
+        return $user->lgu_id === $parcel->lgu_id && ! $parcel->isRetired() && $user->can(Permission::EditParcelGeometry->value);
+    }
+
+    /** Split (plan Day 36); merging (Day 37) is checked as create plus updateGeometry on each. */
+    public function split(User $user, Parcel $parcel): bool
+    {
+        return $this->updateGeometry($user, $parcel);
     }
 
     public function delete(User $user, Parcel $parcel): bool
@@ -42,10 +49,19 @@ class ParcelPolicy
         return $this->updateGeometry($user, $parcel) && $parcel->assessment_status === 'draft';
     }
 
-    /** Giving a parcel a PIN, or changing it, is for those who assign PINs (not encoders). */
+    /** Giving a parcel the next PIN, or asking for another one, is for those who assign PINs. */
     public function assignPin(User $user): bool
     {
         return $user->can(Permission::AssignPins->value);
+    }
+
+    /**
+     * Setting a PIN typed by hand (instead of the suggested one), or changing a PIN, needs an
+     * Assessor (plan Day 40). Others send a request for approval.
+     */
+    public function overridePin(User $user): bool
+    {
+        return $user->can(Permission::ApprovePinOverrides->value);
     }
 
     public function viewTaxStatus(User $user): bool

@@ -5,18 +5,19 @@
  *   (Day 32);
  * - snap to the corners and edges of neighbouring parcels within an adjustable distance (Day 33);
  * - show where a shape overlaps other parcels, and earlier shapes (Days 32 and 34);
- * - measure distances and areas (Day 35).
+ * - measure distances and areas (Day 35);
+ * - cut a parcel with lines (Day 36), preview a merge (Day 37) and draw a section's outline (Day 39).
  * The tools only change shapes on the map; the cards that use them save through the API.
  */
 import L from 'leaflet'
 import '@geoman-io/leaflet-geoman-free'
 import '@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css'
 import { computed, reactive, ref, shallowRef } from 'vue'
-import type { MultiPolygon, Polygon, Position } from 'geojson'
+import type { LineString, MultiPolygon, Polygon, Position } from 'geojson'
 import { formatArea, formatLength, lineLength, metresPerPixel, polygonArea } from '@/lib/geometry'
 import type { Overlaps } from '@/lib/parcels'
 
-export type Tool = 'select' | 'draw' | 'edit' | 'measure'
+export type Tool = 'select' | 'draw' | 'edit' | 'measure' | 'split' | 'merge' | 'section'
 export type Shape = Polygon | MultiPolygon
 
 export interface Measurement {
@@ -41,6 +42,10 @@ export function useMapTools() {
     overlaps: L.layerGroup(),
     earlier: L.layerGroup(),
     measure: L.layerGroup(),
+    /** The parcel being split, or the parcels picked to merge. */
+    target: L.layerGroup(),
+    /** Split pieces or the merged shape, before saving. */
+    preview: L.layerGroup(),
   }
 
   const tool = ref<Tool>('select')
@@ -56,6 +61,9 @@ export function useMapTools() {
   const moving = ref(false)
   const measurements = ref<Measurement[]>([])
   const live = ref('')
+  /** Cutting lines drawn across the parcel being split. */
+  const lines = shallowRef<LineString[]>([])
+  let lineLayers: L.Polyline[] = []
 
   let layer: L.Polygon | null = null
   /** The parcel's own map shape, hidden from snapping while it is edited. */
@@ -102,6 +110,11 @@ export function useMapTools() {
 
   function onKey(e: KeyboardEvent) {
     if (e.key === 'Escape' && tool.value !== 'select') stop()
+    if ((e.ctrlKey || e.metaKey) && e.key === 'z' && tool.value === 'split' && lines.value.length) {
+      e.preventDefault()
+      undoLine()
+      return
+    }
     if ((e.ctrlKey || e.metaKey) && e.key === 'z' && canUndo.value) {
       e.preventDefault()
       undo()
@@ -144,7 +157,8 @@ export function useMapTools() {
 
   function onCreate(e: { layer: L.Layer; shape: string }) {
     if (measuring) return finishMeasure(e.layer as L.Polyline)
-    if (tool.value !== 'draw') return
+    if (tool.value === 'split') return addLine(e.layer as L.Polyline)
+    if (tool.value !== 'draw' && tool.value !== 'section') return
     groups.work.removeLayer(e.layer)
     const geometry = toShape(e.layer as L.Polygon)
     history.value = [geometry]
@@ -167,6 +181,8 @@ export function useMapTools() {
     measuring = null
     live.value = ''
     measurements.value = []
+    lines.value = []
+    lineLayers = []
     shape.value = null
     history.value = []
     tool.value = 'select'
@@ -188,6 +204,73 @@ export function useMapTools() {
     history.value = [geometry]
     mount(geometry)
     frame()
+  }
+
+  // ------------------------------------------------------------ split (Day 36)
+  /** Cut a parcel: draw one or more lines across it; each line is snapped like any drawing. */
+  function startSplit(geometry: Shape) {
+    stop()
+    tool.value = 'split'
+    groups.target.addLayer(L.geoJSON(geometry, { ...IGNORE, interactive: false, style: { color: BLUE, weight: 3, fillOpacity: 0.08, renderer: svg } }))
+    layer = null
+    frameLayer(groups.target)
+    drawLine()
+  }
+
+  function drawLine() {
+    map?.pm.setGlobalOptions({ ...pmOptions(), layerGroup: groups.work })
+    map?.pm.enableDraw('Line', { ...pmOptions(), pathOptions: { color: '#B42318', weight: 3, dashArray: '8 5', renderer: svg } })
+  }
+
+  function addLine(l: L.Polyline) {
+    ;(l.options as { snapIgnore?: boolean }).snapIgnore = true
+    lineLayers.push(l)
+    lines.value = [...lines.value, l.toGeoJSON().geometry as LineString]
+    drawLine() // the next cut straight away
+  }
+
+  function undoLine() {
+    const last = lineLayers.pop()
+    if (last) groups.work.removeLayer(last)
+    lines.value = lines.value.slice(0, -1)
+    showPreview([])
+  }
+
+  // ------------------------------------------------------------ merge (Day 37)
+  function startMerge() {
+    stop()
+    tool.value = 'merge'
+  }
+
+  /** Outlines the parcels picked to merge. */
+  function showTargets(shapes: Shape[]) {
+    groups.target.clearLayers()
+    for (const s of shapes) groups.target.addLayer(L.geoJSON(s, { ...IGNORE, interactive: false, style: { color: BLUE, weight: 3, fillColor: BLUE, fillOpacity: 0.25, renderer: svg } }))
+  }
+
+  /** Split pieces in alternating colours, or the merged shape. */
+  const PIECE_COLORS = ['#1F5FAD', '#D97706', '#0E9384', '#9E3D9E', '#B42318', '#4E5BA6']
+  function showPreview(shapes: Shape[]) {
+    groups.preview.clearLayers()
+    shapes.forEach((s, i) => {
+      const c = PIECE_COLORS[i % PIECE_COLORS.length]!
+      groups.preview.addLayer(L.geoJSON(s, { ...IGNORE, interactive: false, style: { color: c, weight: 2.5, fillColor: c, fillOpacity: 0.35, renderer: svg } }))
+    })
+  }
+
+  // ------------------------------------------------------------ section outlines (Day 39)
+  /** Draw a section's outline, or edit the one it has. */
+  function startSection(geometry: Shape | null) {
+    stop()
+    tool.value = 'section'
+    if (geometry) {
+      history.value = [geometry]
+      mount(geometry)
+      frame()
+    } else {
+      map?.pm.setGlobalOptions({ ...pmOptions(), layerGroup: groups.work })
+      map?.pm.enableDraw('Polygon', pmOptions())
+    }
   }
 
   function undo() {
@@ -212,9 +295,15 @@ export function useMapTools() {
 
   /** Zoom to the shape being worked on, in the part of the map the tool card leaves free. */
   function frame() {
-    if (!map || !layer) return
+    if (layer) frameLayer(layer)
+  }
+
+  function frameLayer(l: L.Polygon | L.LayerGroup) {
+    if (!map) return
+    const bounds = l instanceof L.LayerGroup ? L.featureGroup(l.getLayers()).getBounds() : l.getBounds()
+    if (!bounds.isValid()) return
     const wide = map.getSize().x > 700
-    map.fitBounds(layer.getBounds(), {
+    map.fitBounds(bounds, {
       paddingTopLeft: [40, 70],
       paddingBottomRight: [wide ? CARD_WIDTH + 40 : 40, wide ? 40 : 320],
       maxZoom: 20,
@@ -272,9 +361,10 @@ export function useMapTools() {
   }
 
   return {
-    tool, snapping, snapMetres, shape, canUndo, moving, measurements, live,
+    tool, snapping, snapMetres, shape, canUndo, moving, measurements, live, lines,
     attach, detach, applySnapping, startDraw, startEdit, startMeasure, stop, undo, toggleMove, frame,
     showOverlaps, showEarlier, clearMeasurements,
+    startSplit, undoLine, startMerge, showTargets, showPreview, startSection,
   }
 }
 

@@ -40,6 +40,9 @@ class SaveParcelRequest extends FormRequest
     /** Taken from the barangay outline when a new drawn parcel names no barangay. */
     private ?int $detectedBarangayId = null;
 
+    /** Taken from the section outline when a new drawn parcel names no section (plan Day 39). */
+    private ?int $detectedSection = null;
+
     public function authorize(): bool
     {
         /** @var User $user */
@@ -48,7 +51,7 @@ class SaveParcelRequest extends FormRequest
 
         // prepareForValidation has already formatted the PIN, so "13714..." equals "137-14-...".
         $changesPin = $this->has('pin') && $this->input('pin') !== ($parcel instanceof Parcel ? $parcel->pin : null);
-        if ($changesPin && ! $user->can('assignPin', Parcel::class)) {
+        if ($changesPin && ! $user->can('overridePin', Parcel::class)) {
             return false;
         }
         if (! $parcel instanceof Parcel) {
@@ -151,6 +154,10 @@ class SaveParcelRequest extends FormRequest
                     $validator->errors()->add('barangay_id', 'Choose the barangay: the shape is not inside any barangay outline.');
                 }
             }
+            $barangayId = $this->filled('barangay_id') ? (int) $this->input('barangay_id') : $this->detectedBarangayId;
+            if (! $parcel instanceof Parcel && $barangayId !== null && ! $this->filled('section') && ! $this->filled('pin')) {
+                $this->detectedSection = OverlapChecker::sectionFor($lguId, $barangayId, $geometry);
+            }
 
             if (! $this->boolean('accept_overlaps')) {
                 $tolerance = self::overlapTolerance($this->config());
@@ -201,6 +208,9 @@ class SaveParcelRequest extends FormRequest
         $data = $this->safe()->except(['version', 'geometry', 'accept_overlaps']);
         if ($this->detectedBarangayId !== null) {
             $data['barangay_id'] = $this->detectedBarangayId;
+        }
+        if ($this->detectedSection !== null) {
+            $data['section'] = $this->detectedSection;
         }
 
         if ($this->has('geometry')) {

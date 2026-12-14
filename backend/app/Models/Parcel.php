@@ -7,9 +7,12 @@ use App\Models\Concerns\BelongsToLgu;
 use App\Support\Auditing\GeometryRedactor;
 use Clickbar\Magellan\Data\Geometries\MultiPolygon;
 use Database\Factories\ParcelFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use OwenIt\Auditing\Contracts\Auditable;
 
@@ -22,6 +25,7 @@ use OwenIt\Auditing\Contracts\Auditable;
  * @property float|null $titled_area_sqm
  * @property string|null $classification
  * @property string|null $source_ref
+ * @property Carbon|null $retired_at
  */
 class Parcel extends Model implements Auditable
 {
@@ -66,6 +70,7 @@ class Parcel extends Model implements Auditable
             'titled_area_sqm' => 'float',
             'section' => 'integer',
             'version' => 'integer',
+            'retired_at' => 'datetime',
         ];
     }
 
@@ -80,6 +85,41 @@ class Parcel extends Model implements Auditable
             }
             $parcel->version = $parcel->version + 1;
         });
+    }
+
+    /**
+     * Parcels still in use: not replaced by a split or merge (plan Days 36-37).
+     *
+     * @param  Builder<Parcel>  $query
+     */
+    public function scopeActive(Builder $query): void
+    {
+        $query->whereNull($query->qualifyColumn('retired_at'));
+    }
+
+    public function isRetired(): bool
+    {
+        return $this->retired_at !== null;
+    }
+
+    /**
+     * Parcels this one came from (split or merge).
+     *
+     * @return BelongsToMany<Parcel, $this>
+     */
+    public function parents(): BelongsToMany
+    {
+        return $this->belongsToMany(Parcel::class, 'parcel_lineage', 'child_id', 'parent_id')->withPivot('kind', 'created_at');
+    }
+
+    /**
+     * Parcels made from this one (split or merge).
+     *
+     * @return BelongsToMany<Parcel, $this>
+     */
+    public function children(): BelongsToMany
+    {
+        return $this->belongsToMany(Parcel::class, 'parcel_lineage', 'parent_id', 'child_id')->withPivot('kind', 'created_at');
     }
 
     /** @return BelongsTo<Barangay, $this> */

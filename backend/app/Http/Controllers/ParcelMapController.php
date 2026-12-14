@@ -44,7 +44,7 @@ class ParcelMapController extends Controller
         $user = $request->user();
         $withTax = Gate::allows('viewTaxStatus', Parcel::class);
 
-        $where = ['p.lgu_id = ?', 'p.geom is not null', 'p.geom && ST_MakeEnvelope(?, ?, ?, ?, 4326)'];
+        $where = ['p.lgu_id = ?', 'p.retired_at is null', 'p.geom is not null', 'p.geom && ST_MakeEnvelope(?, ?, ?, ?, 4326)'];
         $bindings = [$user->lgu_id, ...$bbox];
         if (isset($data['barangay_id'])) {
             $where[] = 'p.barangay_id = ?';

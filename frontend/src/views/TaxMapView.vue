@@ -3,9 +3,9 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import L from 'leaflet'
 import type { Feature, MultiPolygon } from 'geojson'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { fetchBarangayBoundaries, fetchLguOutline } from '@/lib/api'
-import { assessLabel, fetchParcel, listParcels, taxLabel, type ApiParcel, type ParcelMapProps } from '@/lib/parcels'
+import { assessLabel, fetchParcel, fetchSection, fetchSectionMap, listParcels, taxLabel, type ApiParcel, type ApiSection, type ParcelMapProps } from '@/lib/parcels'
 import { formatLength } from '@/lib/geometry'
 import { useMapTools } from '@/composables/useMapTools'
 import { useLgu } from '@/composables/useLgu'
@@ -14,6 +14,9 @@ import ParcelPanel from '@/components/ParcelPanel.vue'
 import DrawParcelCard from '@/components/map/DrawParcelCard.vue'
 import EditShapeCard from '@/components/map/EditShapeCard.vue'
 import MeasureCard from '@/components/map/MeasureCard.vue'
+import SplitCard from '@/components/map/SplitCard.vue'
+import MergeCard from '@/components/map/MergeCard.vue'
+import SectionCard from '@/components/map/SectionCard.vue'
 import { CLASSIFICATIONS, DEFAULT_MAP_VIEW, NOT_CLASSIFIED, STATUS_COLORS, UNCLASSIFIED_COLOR, type ColorBy } from '@/data/reference'
 import { useParcelStore } from '@/stores/parcels'
 import { useSessionStore } from '@/stores/session'
@@ -32,7 +35,7 @@ const LAYERS: Array<{ key: LayerKey; name: string; swatch: string; later?: strin
   { key: 'parcels', name: 'Parcels', swatch: '#F6E7A6' },
   { key: 'city', name: 'City boundary', swatch: '#1D2939' },
   { key: 'brgy', name: 'Barangay boundary', swatch: '#B42318' },
-  { key: 'sections', name: 'Tax map sections', swatch: '#1F5FAD', later: 'Phase 2' },
+  { key: 'sections', name: 'Tax map sections', swatch: '#1F5FAD' },
   { key: 'bldg', name: 'Buildings', swatch: '#8C6D46', later: 'Phase 3' },
   { key: 'biz', name: 'Businesses', swatch: '#7B3FA0', later: 'Phase 3' },
 ]
@@ -61,24 +64,35 @@ const TOOLS = [
   { key: 'select', label: '↖ Select' },
   { key: 'draw', label: '✎ Draw parcel', shapes: true },
   { key: 'edit', label: '◇ Edit shape', shapes: true },
-  { key: 'split', label: '✂ Split', day: 36 },
-  { key: 'merge', label: '⊞ Merge', day: 37 },
+  { key: 'split', label: '✂ Split', shapes: true },
+  { key: 'merge', label: '⊞ Merge', shapes: true },
   { key: 'measure', label: '📏 Measure' },
 ] as const
 
+/** A parcel with its full shape and current version, fresh from the server. */
+const loadParcel = (id: number) => queryClient.fetchQuery({ queryKey: ['parcel', id], queryFn: () => fetchParcel(id), staleTime: 0 })
+
 async function pickTool(t: (typeof TOOLS)[number]) {
-  if ('day' in t) return toast.show(`${t.label.slice(2)} arrives with plan Day ${t.day}`)
-  if ('shapes' in t && !canEditShapes.value) return toast.show('Drawing and editing shapes is for Tax Mappers and Assessors')
+  if ('shapes' in t && !canEditShapes.value) return toast.show('Drawing, editing, splitting and merging shapes is for Tax Mappers and Assessors')
   if (t.key === 'select') return tools.stop()
   if (t.key === 'draw') return tools.startDraw()
   if (t.key === 'measure') return tools.startMeasure('Line')
-  // Edit shape: the selected parcel, with its full shape.
-  if (!store.selectedId) return toast.show('Select a parcel on the map first, then choose Edit shape')
+  if (t.key === 'merge') {
+    const first = store.selectedId
+    tools.startMerge()
+    picked.value = []
+    if (first) await pick(first)
+    return
+  }
+  // Edit shape and Split work on the selected parcel, with its full shape.
+  const verb = t.key === 'edit' ? 'Edit shape' : 'Split'
+  if (!store.selectedId) return toast.show(`Select a parcel on the map first, then choose ${verb}`)
   try {
-    const parcel = await queryClient.fetchQuery({ queryKey: ['parcel', store.selectedId], queryFn: () => fetchParcel(store.selectedId!), staleTime: 0 })
+    const parcel = await loadParcel(store.selectedId)
     if (!parcel.geometry) return toast.show(`${parcel.pin ?? 'This parcel'} has no shape yet. Use Draw parcel.`)
     editing.value = parcel
-    tools.startEdit(parcel.geometry, shapes.get(parcel.id))
+    if (t.key === 'edit') tools.startEdit(parcel.geometry, shapes.get(parcel.id))
+    else tools.startSplit(parcel.geometry)
   } catch {
     toast.show('That parcel could not be loaded')
   }
@@ -86,9 +100,44 @@ async function pickTool(t: (typeof TOOLS)[number]) {
 watch(
   () => tools.tool.value,
   (t) => {
-    if (t !== 'edit') editing.value = null
+    if (t !== 'edit' && t !== 'split') editing.value = null
+    if (t !== 'merge') picked.value = []
+    if (t !== 'section') sectionEditing.value = null
+    restyleAll()
   },
 )
+
+// ---------------------------------------------------------------- merge: parcels picked by clicking (plan Day 37)
+const picked = ref<ApiParcel[]>([])
+const picking = ref(false)
+async function pick(id: number) {
+  if (picked.value.some((p) => p.id === id)) {
+    picked.value = picked.value.filter((p) => p.id !== id)
+    return
+  }
+  picking.value = true
+  try {
+    const parcel = await loadParcel(id)
+    if (tools.tool.value !== 'merge') return
+    if (picked.value.length && parcel.barangay_id !== picked.value[0]!.barangay_id)
+      return toast.show(`${parcel.pin ?? 'That parcel'} is in ${parcel.barangay?.name ?? 'another barangay'}. Only parcels in one barangay can be merged.`)
+    picked.value = [...picked.value, parcel]
+  } catch {
+    toast.show('That parcel could not be loaded')
+  } finally {
+    picking.value = false
+  }
+}
+function onSplit(children: ApiParcel[]) {
+  tools.stop()
+  viewport.refresh()
+  store.select(children[0]?.id ?? null)
+}
+function onMerged(parcel: ApiParcel) {
+  tools.stop()
+  viewport.refresh()
+  store.select(parcel.id)
+}
 watch(() => ({ ...tools.snapping }), tools.applySnapping)
 
 function onDrawn(parcel: ApiParcel) {
@@ -111,6 +160,9 @@ const HINTS: Record<string, string> = {
   draw: 'Draw mode · click to place corners, click the first corner to finish',
   edit: 'Edit mode · drag corners, or move the whole shape',
   measure: 'Measure mode · click to place points',
+  split: 'Split mode · draw lines across the parcel',
+  merge: 'Merge mode · click parcels to add or remove them',
+  section: 'Section outline · draw or reshape it',
 }
 const overlapTolerance = computed(() => lgu.value?.config.mapping.overlap_tolerance_sqm ?? 1)
 
@@ -150,8 +202,9 @@ function pickBaseMap(b: BaseMap) {
 // ---------------------------------------------------------------- map
 const mapEl = ref<HTMLElement | null>(null)
 let map: L.Map | undefined
-const groups: Record<'parcels' | 'labels' | 'brgy' | 'city', L.LayerGroup> = {
+const groups: Record<'parcels' | 'labels' | 'brgy' | 'city' | 'sections', L.LayerGroup> = {
   city: L.layerGroup(),
+  sections: L.layerGroup(),
   parcels: L.layerGroup(),
   labels: L.layerGroup(),
   brgy: L.layerGroup(),
@@ -203,7 +256,10 @@ function drawParcels() {
         const id = f.properties.id
         shapes.set(id, layer as L.Path)
         // While a drawing tool is on, clicks belong to the tool.
-        layer.on('click', () => tools.tool.value === 'select' && store.select(id))
+        layer.on('click', () => {
+          if (tools.tool.value === 'select') store.select(id)
+          else if (tools.tool.value === 'merge') pick(id)
+        })
         layer.on('mouseover', () => {
           hovered = id
           restyleOne(id)
@@ -242,7 +298,7 @@ function drawLabels() {
 
 function applyVisibility() {
   if (!map) return
-  const want = { parcels: visible.parcels && !viewport.tooFar.value, brgy: visible.brgy, city: visible.city, labels: visible.parcels }
+  const want = { parcels: visible.parcels && !viewport.tooFar.value, brgy: visible.brgy, city: visible.city, labels: visible.parcels, sections: visible.sections }
   for (const key of Object.keys(want) as Array<keyof typeof want>) {
     if (want[key] && !map.hasLayer(groups[key])) groups[key].addTo(map)
     if (!want[key] && map.hasLayer(groups[key])) map.removeLayer(groups[key])
@@ -281,12 +337,14 @@ onMounted(() => {
     drawLabels()
   })
   map.on('zoomend', applyVisibility)
+  map.on('zoomend', drawSections) // section labels only when zoomed in
   map.on('mousemove', (e: L.LeafletMouseEvent) => {
     coords.value = `${e.latlng.lat.toFixed(5)}° N, ${e.latlng.lng.toFixed(5)}° E`
   })
   viewport.attach(map)
   tools.attach(map)
   if (store.focusId) zoomTo(store.focusId)
+  openSectionFromRoute()
 })
 
 onBeforeUnmount(() => {
@@ -364,6 +422,64 @@ function drawCity() {
 }
 watch(() => outline.data.value, drawCity)
 
+// ---------------------------------------------------------------- tax map sections (plan Day 39)
+const sectionMap = useQuery({ queryKey: ['sections', 'map'], queryFn: fetchSectionMap, staleTime: 5 * 60_000, enabled: computed(() => visible.sections) })
+const SECTION_LABEL_ZOOM = 16
+
+function drawSections() {
+  groups.sections.clearLayers()
+  const data = sectionMap.data.value
+  if (!map || !data) return
+  const labels = map.getZoom() >= SECTION_LABEL_ZOOM
+  groups.sections.addLayer(
+    L.geoJSON(data, {
+      interactive: false,
+      pmIgnore: true,
+      snapIgnore: true,
+      // Traced outlines are provisional: drawn fainter until someone redraws them.
+      style: (f) => ({ color: '#1F5FAD', weight: f?.properties.provisional ? 1.5 : 2.2, dashArray: f?.properties.provisional ? '2 5' : '8 4', fill: false }),
+      onEachFeature: (f, l) => {
+        if (!labels || f.properties.id === sectionEditing.value?.id) return
+        const label = document.createElement('span')
+        label.textContent = `S${String(f.properties.number).padStart(2, '0')}`
+        groups.sections.addLayer(
+          L.marker((l as L.Polygon).getBounds().getCenter(), { interactive: false, pmIgnore: true, snapIgnore: true, icon: L.divIcon({ className: 'section-label', html: label, iconSize: undefined }) }),
+        )
+      },
+    }),
+  )
+}
+watch(() => sectionMap.data.value, drawSections)
+
+/** PIN Assignment's Sections tab opens a section here: /tax-map?section=ID. */
+const route = useRoute()
+const router = useRouter()
+const sectionEditing = ref<ApiSection | null>(null)
+async function openSectionFromRoute() {
+  const id = Number(route.query.section)
+  if (!id || !map) return
+  visible.sections = true
+  try {
+    const section = await fetchSection(id)
+    if (section.geometry) map.fitBounds(L.geoJSON(section.geometry).getBounds(), { padding: [40, 40] })
+    if (!canEditShapes.value) return
+    tools.startSection(section.geometry ?? null)
+    sectionEditing.value = section
+    drawSections()
+  } catch {
+    toast.show('That section could not be loaded')
+  }
+}
+watch(() => route.query.section, openSectionFromRoute)
+function closeSection() {
+  tools.stop()
+  if (route.query.section) router.replace({ query: { ...route.query, section: undefined } })
+}
+function onSectionSaved() {
+  closeSection()
+  sectionMap.refetch()
+}
+
 // Whether the LGU has any parcels at all, for the empty state.
 const anyParcels = useQuery({
   queryKey: ['parcels', 'any'],
@@ -424,7 +540,7 @@ function onSaved() {
         <button
           v-for="t in TOOLS"
           :key="t.key"
-          :class="{ on: t.key === tools.tool.value, later: 'day' in t || ('shapes' in t && !canEditShapes) }"
+          :class="{ on: t.key === tools.tool.value, later: 'shapes' in t && !canEditShapes }"
           :aria-pressed="t.key === tools.tool.value"
           @click="pickTool(t)"
         >
@@ -461,6 +577,9 @@ function onSaved() {
       <DrawParcelCard v-if="tools.tool.value === 'draw'" :tools="tools" @saved="onDrawn" />
       <EditShapeCard v-if="tools.tool.value === 'edit' && editing" :key="editing.id" :tools="tools" :parcel="editing" @saved="onShapeSaved" @deleted="onDeleted" />
       <MeasureCard v-if="tools.tool.value === 'measure'" :tools="tools" />
+      <SplitCard v-if="tools.tool.value === 'split' && editing" :key="editing.id" :tools="tools" :parcel="editing" @saved="onSplit" />
+      <MergeCard v-if="tools.tool.value === 'merge'" :tools="tools" :picked="picked" :loading="picking" @remove="pick" @saved="onMerged" />
+      <SectionCard v-if="tools.tool.value === 'section' && sectionEditing" :key="sectionEditing.id" :tools="tools" :section="sectionEditing" @saved="onSectionSaved" @close="closeSection" />
       <div v-if="anyParcels.data.value === false" class="ov nodata">
         <b>No parcels on the map yet</b>
         <span class="mute">Parcels appear here once your tax map is imported or drawn.</span>
@@ -485,6 +604,7 @@ function onSaved() {
 
 <style>
 .measure-tip { font: 600 12px/1.2 inherit; background: #fff; border: 1px solid #7A2E0E; color: #7A2E0E; box-shadow: none; }
+.section-label { color: #1F5FAD; font: 700 11px/1.2 var(--mono); white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff; transform: translate(-50%, -50%); }
 .brgy-label { color: #B42318; font: 600 12px/1.2 inherit; text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff; transform: translate(-50%, -50%); }
 </style>
 

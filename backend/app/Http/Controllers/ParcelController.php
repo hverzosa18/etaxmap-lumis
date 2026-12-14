@@ -27,8 +27,9 @@ class ParcelController extends Controller
 {
     /**
      * Parcels, filtered with filter[barangay_id], filter[classification], filter[assessment_status],
-     * filter[tax_status], filter[owner_id], filter[has_geometry], filter[pin] (prefix) and
-     * filter[q] (PIN, lot, title or owner name).
+     * filter[tax_status], filter[owner_id], filter[has_geometry], filter[has_pin], filter[pin]
+     * (prefix) and filter[q] (PIN, lot, title or owner name). Parcels retired by a split or merge
+     * are left out; filter[retired]=true lists only those.
      */
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -43,6 +44,10 @@ class ParcelController extends Controller
             AllowedFilter::exact('assessment_status'),
             AllowedFilter::exact('owner_id'),
             AllowedFilter::beginsWith('pin'),
+            AllowedFilter::callback('has_pin', fn (Builder $q, $value) => filter_var($value, FILTER_VALIDATE_BOOLEAN)
+                ? $q->whereNotNull('pin') : $q->whereNull('pin')),
+            // Handled below: retired parcels are left out unless asked for.
+            AllowedFilter::callback('retired', fn () => null),
             AllowedFilter::callback('has_geometry', fn (Builder $q, $value) => filter_var($value, FILTER_VALIDATE_BOOLEAN)
                 ? $q->whereNotNull('geom') : $q->whereNull('geom')),
             AllowedFilter::callback('q', function (Builder $q, $value) {
@@ -59,7 +64,11 @@ class ParcelController extends Controller
             $filters[] = AllowedFilter::exact('tax_status');
         }
 
-        $parcels = QueryBuilder::for(Parcel::query()->with(['owner:id,name', 'barangay:id,name']))
+        $retired = filter_var($request->input('filter.retired'), FILTER_VALIDATE_BOOLEAN);
+        $base = Parcel::query()->with(['owner:id,name', 'barangay:id,name'])
+            ->when($retired, fn (Builder $q) => $q->whereNotNull('retired_at'), fn (Builder $q) => $q->whereNull('retired_at'));
+
+        $parcels = QueryBuilder::for($base)
             ->allowedFilters(...$filters)
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
@@ -147,7 +156,7 @@ class ParcelController extends Controller
 
     private function resource(Parcel $parcel, ?string $repairReason = null): ParcelResource
     {
-        $resource = new ParcelResource($parcel->loadMissing(['owner:id,name', 'barangay:id,name']));
+        $resource = new ParcelResource($parcel->loadMissing(['owner:id,name', 'barangay:id,name', 'parents:parcels.id,parcels.pin', 'children:parcels.id,parcels.pin']));
         $resource->withGeometry = true;
 
         return $resource->additional(['meta' => [

@@ -36,7 +36,7 @@ function newParcel(array $overrides = []): array
 }
 
 it('creates a parcel and the database computes its area', function () {
-    $response = $this->actingAs($this->mapper)->postJson('/api/parcels', newParcel(['pin' => '1371402101001']))
+    $response = $this->actingAs($this->assessor)->postJson('/api/parcels', newParcel(['pin' => '1371402101001']))
         ->assertCreated()
         ->assertJsonPath('data.pin', '137-14-021-01-001')
         ->assertJsonPath('data.section', 1)
@@ -63,7 +63,7 @@ it('repairs a self-intersecting shape and says so', function () {
 it('rejects parcels that break the rules', function (array $input, string $field) {
     Parcel::factory()->create(['lgu_id' => $this->lgu->id, 'barangay_id' => $this->barangay->id, 'pin' => '137-14-021-01-002']);
 
-    $this->actingAs($this->mapper)->postJson('/api/parcels', newParcel($input))
+    $this->actingAs($this->assessor)->postJson('/api/parcels', newParcel($input))
         ->assertUnprocessable()->assertJsonValidationErrors($field);
 })->with([
     'PIN in the wrong format' => [['pin' => '137-14-021'], 'pin'],
@@ -107,14 +107,16 @@ it('lets encoders edit details but only mappers change shapes', function () {
         ->and($audit->old_values['geometry'])->toContain('m²');
 });
 
-it('leaves PINs to those who assign them', function () {
+it('leaves PINs typed by hand to Assessors', function () {
     $parcel = Parcel::factory()->create(['lgu_id' => $this->lgu->id, 'barangay_id' => $this->barangay->id, 'pin' => '137-14-021-01-007']);
 
     // Sending the PIN unchanged, in any format, is fine: forms send every field.
     $this->actingAs($this->encoder)->patchJson("/api/parcels/{$parcel->id}", ['version' => 1, 'pin' => '13714021 01007', 'lot_no' => '7'])->assertOk();
     $this->actingAs($this->encoder)->patchJson("/api/parcels/{$parcel->id}", ['version' => 2, 'pin' => '137-14-021-01-008'])->assertForbidden();
     $this->actingAs($this->encoder)->patchJson("/api/parcels/{$parcel->id}", ['version' => 2, 'pin' => null])->assertForbidden();
-    $this->actingAs($this->mapper)->patchJson("/api/parcels/{$parcel->id}", ['version' => 2, 'pin' => '137-14-021-01-008'])
+    // Tax Mappers use PIN Assignment, where a PIN other than the suggested one needs an Assessor.
+    $this->actingAs($this->mapper)->patchJson("/api/parcels/{$parcel->id}", ['version' => 2, 'pin' => '137-14-021-01-008'])->assertForbidden();
+    $this->actingAs($this->assessor)->patchJson("/api/parcels/{$parcel->id}", ['version' => 2, 'pin' => '137-14-021-01-008'])
         ->assertOk()->assertJsonPath('data.pin', '137-14-021-01-008');
 });
 

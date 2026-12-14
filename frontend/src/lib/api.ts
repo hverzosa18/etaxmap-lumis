@@ -132,10 +132,17 @@ export interface ApiBarangay {
   parcels_without_pin: number
   parcels_without_geometry: number
   buildings: number
+  /** The barangay's own PIN segments, e.g. { district: '01', barangay: '003' } (plan Day 38). */
+  pin_codes: Partial<Record<PinSegmentKey, string>>
 }
 
 export async function fetchBarangays(): Promise<ApiBarangay[]> {
   const { data } = await api.get<{ data: ApiBarangay[] }>('/barangays')
+  return data.data
+}
+
+export async function updateBarangayPinCodes(id: number, pinCodes: Partial<Record<PinSegmentKey, string>>): Promise<ApiBarangay> {
+  const { data } = await api.patch<{ data: ApiBarangay }>(`/barangays/${id}`, { pin_codes: pinCodes })
   return data.data
 }
 
@@ -144,7 +151,12 @@ export async function fetchBarangays(): Promise<ApiBarangay[]> {
 export type PinSegmentKey = 'province' | 'municipality' | 'district' | 'barangay' | 'section' | 'parcel'
 
 export interface LguConfig {
-  pin_format: { separator: '-' | ''; segments: Array<{ key: PinSegmentKey; length: number }> }
+  pin_format: {
+    separator: '-' | ''
+    segments: Array<{ key: PinSegmentKey; length: number }>
+    /** Fixed segments every barangay shares, e.g. { province: '116' } (plan Day 38). */
+    codes?: Partial<Record<PinSegmentKey, string>>
+  }
   classifications: Array<{ code: string; name: string; color: string }>
   tax_rates: { basic_percent: number | null; sef_percent: number | null }
   machinery: { depreciation_percent_per_year: number | null; minimum_residual_percent: number | null }

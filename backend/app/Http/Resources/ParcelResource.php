@@ -55,6 +55,11 @@ class ParcelResource extends JsonResource
             'remarks' => $this->remarks,
             // Where an imported parcel came from, e.g. "gis-app:san_juan_maps_09_27:1234".
             'source_ref' => $this->source_ref,
+            // Replaced by a split or merge (plan Days 36-37): kept, with its PIN, but read-only.
+            'retired_at' => $this->retired_at?->toIso8601String(),
+            // Where it came from and what replaced it.
+            'parents' => $this->whenLoaded('parents', fn () => $this->parents->map(fn (Parcel $p) => ['id' => $p->id, 'pin' => $p->pin, 'kind' => $p->getRelationValue('pivot')?->getAttribute('kind')])->values()),
+            'children' => $this->whenLoaded('children', fn () => $this->children->map(fn (Parcel $p) => ['id' => $p->id, 'pin' => $p->pin, 'kind' => $p->getRelationValue('pivot')?->getAttribute('kind')])->values()),
             'version' => $this->version,
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

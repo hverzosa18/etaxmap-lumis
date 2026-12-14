@@ -27,7 +27,8 @@ const { lgu } = useLgu()
 const classes = computed(
   () => lgu.value?.config.classifications ?? Object.entries(CLASSIFICATIONS).map(([code, v]) => ({ code, name: v.name, color: v.color })),
 )
-const canAssignPin = computed(() => session.can('pins.assign'))
+// A PIN typed by hand needs an Assessor (plan Day 40); others use PIN Assignment.
+const canAssignPin = computed(() => session.can('pins.override.approve'))
 const assessed = computed(() => props.parcel.assessment_status === 'assessed')
 
 const text = (v: string | null) => v ?? ''
@@ -105,7 +106,7 @@ async function reload() {
     <label class="f">PIN
       <input v-model="form.pin" class="mono" :disabled="!canAssignPin" :aria-invalid="!!errors.pin" inputmode="numeric" />
       <small v-if="errors.pin" class="err">{{ errors.pin }}</small>
-      <small v-else-if="!canAssignPin" class="mute">PINs are assigned by the tax mapper or assessor.</small>
+      <small v-else-if="!canAssignPin" class="mute">New PINs are given on the PIN Assignment screen; only an Assessor changes one here.</small>
     </label>
     <label class="f">Barangay
       <select v-model="form.barangay_id" :aria-invalid="!!errors.barangay_id">

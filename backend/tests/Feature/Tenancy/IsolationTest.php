@@ -7,6 +7,8 @@ use App\Models\BoundaryImport;
 use App\Models\Lgu;
 use App\Models\Owner;
 use App\Models\Parcel;
+use App\Models\PinRequest;
+use App\Models\Section;
 use App\Models\User;
 use App\Support\Tenancy\CurrentLgu;
 use App\Support\Tenancy\RowLevelSecurity;
@@ -112,6 +114,14 @@ function foreignRecord(string $parameter, Lgu $a): int|string|null
         'boundaryImport' => BoundaryImport::withoutGlobalScopes()->create([
             'lgu_id' => $a->id, 'original_name' => 'a.geojson', 'path' => 'x', 'status' => BoundaryImport::READY,
         ])->id,
+        'section' => Section::withoutGlobalScopes()->firstOrCreate(
+            ['barangay_id' => Barangay::withoutGlobalScopes()->where('lgu_id', $a->id)->value('id'), 'number' => 1],
+            ['lgu_id' => $a->id],
+        )->id,
+        'pinRequest' => PinRequest::withoutGlobalScopes()->firstOrCreate(
+            ['parcel_id' => foreignParcel($a)->id, 'status' => 'pending'],
+            ['lgu_id' => $a->id, 'pin' => '137-14-001-01-999', 'reason' => 'Test'],
+        )->id,
         default => null,
     };
 }

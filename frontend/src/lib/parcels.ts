@@ -1,5 +1,5 @@
 import axios from 'axios'
-import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson'
+import type { FeatureCollection, LineString, MultiLineString, MultiPolygon, Polygon } from 'geojson'
 import { api } from '@/lib/api'
 import type { AssessStatus, TaxStatus } from '@/data/reference'
 import { boxParam, type Box } from '@/lib/viewport'
@@ -48,6 +48,11 @@ export interface ApiParcel {
   remarks: string | null
   version: number
   updated_at: string | null
+  /** Replaced by a split or merge: kept with its PIN, read-only (plan Days 36-37). */
+  retired_at?: string | null
+  /** Where it came from, and what replaced it. */
+  parents?: LinkedParcel[]
+  children?: LinkedParcel[]
 }
 
 export interface ParcelMapProps {
@@ -232,4 +237,203 @@ export async function fetchParcelHistory(id: number, cursor?: string | null) {
     params: cursor ? { cursor } : {},
   })
   return { data: data.data, next_cursor: data.meta.next_cursor }
+}
+
+/** A parcel this one came from or was replaced by. */
+export interface LinkedParcel {
+  id: number
+  pin: string | null
+  kind: 'split' | 'merge' | null
+}
+
+// --- Split and merge (plan Days 36-37) ---
+
+export interface SplitPreview {
+  pieces: Array<{ geometry: Polygon; area_sqm: number }>
+  valid: boolean
+}
+
+/** The pieces the line(s) would cut the parcel into; nothing is saved. */
+export async function previewSplit(id: number, version: number, line: LineString | MultiLineString): Promise<SplitPreview> {
+  const { data } = await api.post<{ data: SplitPreview }>(`/parcels/${id}/split`, { line, version, preview: true })
+  return data.data
+}
+
+/** Splits the parcel: new draft parcels without PINs; the old one is retired. */
+export async function splitParcel(id: number, version: number, line: LineString | MultiLineString): Promise<ApiParcel[]> {
+  const { data } = await api.post<{ data: ApiParcel[] }>(`/parcels/${id}/split`, { line, version })
+  return data.data
+}
+
+export interface MergePreview {
+  geometry: MultiPolygon
+  area_sqm: number
+  /** Small gaps between the parcels were closed. */
+  gap_closed: boolean
+}
+
+export async function previewMerge(parcels: Array<{ id: number; version: number }>): Promise<MergePreview> {
+  const { data } = await api.post<{ data: MergePreview }>('/parcels/merge', { parcels, preview: true })
+  return data.data
+}
+
+export async function mergeParcels(parcels: Array<{ id: number; version: number }>): Promise<ApiParcel> {
+  const { data } = await api.post<{ data: ApiParcel }>('/parcels/merge', { parcels })
+  return data.data
+}
+
+// --- PIN assignment (plan Days 38 and 40) ---
+
+export interface PendingPin {
+  id: number
+  barangay: { id: number; name: string }
+  section: number | null
+  lot_no: string | null
+  owner: { id: number; name: string } | null
+  area_sqm: number | null
+  has_geometry: boolean
+  assessment_status: AssessmentCode
+  /** The PIN it would get now; null with the reasons in missing. */
+  suggested_pin: string | null
+  missing: string[]
+  /** A PIN typed by hand, waiting for an Assessor. */
+  request: { id: number; pin: string } | null
+  version: number
+}
+
+export async function fetchPendingPins(params: { barangay_id?: number | null; section?: number | null; cursor?: string | null }) {
+  const { data } = await api.get<{ data: PendingPin[]; meta: { next_cursor: string | null; total: number } }>('/pins/pending', {
+    params: { barangay_id: params.barangay_id || undefined, section: params.section ?? undefined, cursor: params.cursor || undefined, per_page: 100 },
+  })
+  return data
+}
+
+/** Gives the parcel the next PIN in its barangay and section. */
+export async function assignPin(id: number): Promise<string> {
+  const { data } = await api.post<{ data: { pin: string } }>(`/parcels/${id}/pin`)
+  return data.data.pin
+}
+
+export interface AssignResult {
+  id: number
+  pin: string | null
+  error: string | null
+}
+
+export async function assignPins(ids: number[]) {
+  const { data } = await api.post<{ data: AssignResult[]; meta: { assigned: number; failed: number } }>('/pins/assign', { parcel_ids: ids })
+  return data
+}
+
+export type PinRequestStatus = 'pending' | 'approved' | 'rejected'
+
+export interface PinRequest {
+  id: number
+  parcel: { id: number; pin: string | null; section: number | null; lot_no: string | null; barangay: string | null; retired: boolean } | null
+  pin: string
+  suggested_pin: string | null
+  reason: string
+  status: PinRequestStatus
+  requested_by: string | null
+  requested_at: string | null
+  decided_by: string | null
+  decided_at: string | null
+  decision_note: string | null
+}
+
+/** A PIN typed by hand: set at once for an Assessor, otherwise sent to one for approval. */
+export async function requestPin(id: number, pin: string, reason: string): Promise<PinRequest> {
+  const { data } = await api.post<{ data: PinRequest }>(`/parcels/${id}/pin-requests`, { pin, reason })
+  return data.data
+}
+
+export async function fetchPinRequests(status: PinRequestStatus | 'all' = 'pending'): Promise<PinRequest[]> {
+  const { data } = await api.get<{ data: PinRequest[] }>('/pin-requests', { params: { status } })
+  return data.data
+}
+
+export async function approvePinRequest(id: number, note?: string): Promise<PinRequest> {
+  const { data } = await api.post<{ data: PinRequest }>(`/pin-requests/${id}/approve`, { note: note || null })
+  return data.data
+}
+
+export async function rejectPinRequest(id: number, note: string): Promise<PinRequest> {
+  const { data } = await api.post<{ data: PinRequest }>(`/pin-requests/${id}/reject`, { note })
+  return data.data
+}
+
+export interface RetiredPin {
+  id: number
+  pin: string | null
+  barangay: { id: number; name: string }
+  section: number | null
+  area_sqm: number | null
+  retired_at: string | null
+  kind: 'split' | 'merge' | null
+  children: Array<{ id: number; pin: string | null }>
+}
+
+export async function fetchRetiredPins(params: { barangay_id?: number | null; q?: string; cursor?: string | null }) {
+  const { data } = await api.get<{ data: RetiredPin[]; meta: { next_cursor: string | null } }>('/pins/retired', {
+    params: { barangay_id: params.barangay_id || undefined, q: params.q || undefined, cursor: params.cursor || undefined },
+  })
+  return data
+}
+
+// --- Tax map sections (plan Day 39) ---
+
+export interface ApiSection {
+  id: number
+  barangay_id: number
+  barangay: string | null
+  number: number
+  name: string | null
+  has_boundary: boolean
+  /** 'drawn' by hand or 'traced' (provisional, from parcels). */
+  boundary_source: 'drawn' | 'traced' | null
+  parcels: number
+  without_pin: number
+  geometry?: MultiPolygon | null
+}
+
+export async function fetchSections(barangayId?: number | null): Promise<ApiSection[]> {
+  const { data } = await api.get<{ data: ApiSection[] }>('/sections', { params: { barangay_id: barangayId || undefined } })
+  return data.data
+}
+
+export async function fetchSection(id: number): Promise<ApiSection> {
+  const { data } = await api.get<{ data: ApiSection }>(`/sections/${id}`)
+  return data.data
+}
+
+export type SectionMap = FeatureCollection<MultiPolygon, { id: number; barangay_id: number; number: number; name: string | null; provisional: boolean }>
+
+export async function fetchSectionMap(): Promise<SectionMap> {
+  const { data } = await api.get<SectionMap>('/sections/map')
+  return data
+}
+
+export interface SectionChanges {
+  name?: string | null
+  geometry?: Polygon | MultiPolygon | null
+}
+
+export async function createSection(section: SectionChanges & { barangay_id: number; number: number }): Promise<ApiSection> {
+  const { data } = await api.post<{ data: ApiSection }>('/sections', section)
+  return data.data
+}
+
+export async function updateSection(id: number, changes: SectionChanges): Promise<ApiSection> {
+  const { data } = await api.patch<{ data: ApiSection }>(`/sections/${id}`, changes)
+  return data.data
+}
+
+export async function deleteSection(id: number): Promise<void> {
+  await api.delete(`/sections/${id}`)
+}
+
+/** Creates sections from the parcels' section numbers and traces outlines for those without one. */
+export async function traceSections(): Promise<{ created: number; traced: number; kept: number; without_outline: string[] }> {
+  const { data } = await api.post<{ data: { created: number; traced: number; kept: number; without_outline: string[] } }>('/sections/trace')
+  return data.data
 }
