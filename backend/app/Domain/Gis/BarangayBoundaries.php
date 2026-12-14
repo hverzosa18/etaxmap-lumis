@@ -125,6 +125,7 @@ class BarangayBoundaries
                 "update barangays set boundary = ST_GeomFromEWKB(decode(?, 'hex')), boundary_source = 'drawn', updated_at = now() where id = ?",
                 [$wkb, $barangay->id],
             );
+            SectionTracer::followBarangays($barangay->lgu_id, [$barangay->id]);
             // Geometry is not an attribute the auditor sees, so the change is recorded here.
             Audit::create([
                 'lgu_id' => $barangay->lgu_id,

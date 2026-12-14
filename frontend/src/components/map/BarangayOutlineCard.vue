@@ -49,7 +49,7 @@ async function save() {
     })
     toast.show(`Outline of ${saved.name} saved`)
     await Promise.all(
-      ['barangay-boundaries', 'lgu-outline', 'barangays'].map((k) => queryClient.invalidateQueries({ queryKey: [k] })),
+      ['barangay-boundaries', 'lgu-outline', 'barangays', 'sections'].map((k) => queryClient.invalidateQueries({ queryKey: [k] })),
     )
     emit('saved', saved)
   } catch (e) {

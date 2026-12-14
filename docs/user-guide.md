@@ -113,7 +113,7 @@ For a small correction, a System Admin can edit an outline instead of uploading 
 3. Type the reason for the change and select **Save outline**.
 4. If the outline overlaps a neighbouring barangay or leaves some of the barangay's parcels outside, eTaxMap shows this first. Adjust the outline, or select **Save anyway**.
 
-The outline it replaces is kept under **Earlier outlines**, where you can show it on the map or bring it back. Every change is in the audit log with its reason.
+The barangay's traced sections are redrawn to fit the new outline; sections drawn by hand are not changed. The outline it replaces is kept under **Earlier outlines**, where you can show it on the map or bring it back. Every change is in the audit log with its reason.
 
 ### Managing users
 

@@ -24,27 +24,29 @@ final class SectionTracer
     private const SRID = 32651;
 
     /**
+     * @param  list<int>|null  $barangayIds  only these barangays (all of the LGU's when null)
      * @return array{created: int, traced: int, kept: int, without_outline: list<string>}
      */
-    public static function run(Lgu $lgu, bool $replace = false, bool $dryRun = false): array
+    public static function run(Lgu $lgu, bool $replace = false, bool $dryRun = false, ?array $barangayIds = null): array
     {
-        return DB::transaction(function () use ($lgu, $replace, $dryRun) {
+        return DB::transaction(function () use ($lgu, $replace, $dryRun, $barangayIds) {
             $srid = self::SRID;
-            $created = (int) DB::scalar('select count(*) from (select distinct barangay_id, section from parcels p
-                where lgu_id = ? and section is not null and retired_at is null
-                and not exists (select 1 from sections s where s.barangay_id = p.barangay_id and s.number = p.section)) n', [$lgu->id]);
+            $only = $barangayIds === null ? '' : ' and p.barangay_id in ('.($barangayIds === [] ? 'null' : implode(',', array_map('intval', $barangayIds))).')';
+            $created = (int) DB::scalar("select count(*) from (select distinct barangay_id, section from parcels p
+                where lgu_id = ? and section is not null and retired_at is null{$only}
+                and not exists (select 1 from sections s where s.barangay_id = p.barangay_id and s.number = p.section)) n", [$lgu->id]);
             if (! $dryRun) {
-                DB::insert('insert into sections (lgu_id, barangay_id, number, created_at, updated_at)
-                    select distinct lgu_id, barangay_id, section, now(), now() from parcels
-                    where lgu_id = ? and section is not null and retired_at is null
-                    on conflict (barangay_id, number) do nothing', [$lgu->id]);
+                DB::insert("insert into sections (lgu_id, barangay_id, number, created_at, updated_at)
+                    select distinct lgu_id, barangay_id, section, now(), now() from parcels p
+                    where lgu_id = ? and section is not null and retired_at is null{$only}
+                    on conflict (barangay_id, number) do nothing", [$lgu->id]);
             }
 
             DB::statement('drop table if exists tmp_section_pts, tmp_section');
             DB::statement("create temp table tmp_section_pts on commit drop as
                 select distinct on (p.barangay_id, ST_SnapToGrid(d.geom, 0.5)) p.barangay_id, p.section, d.geom as g
                 from parcels p, lateral ST_DumpPoints(ST_Segmentize(ST_Boundary(ST_Transform(p.geom, {$srid})), ?)) d
-                where p.lgu_id = ? and p.geom is not null and p.section is not null and p.retired_at is null", [self::SPACING_M, $lgu->id]);
+                where p.lgu_id = ? and p.geom is not null and p.section is not null and p.retired_at is null{$only}", [self::SPACING_M, $lgu->id]);
             DB::statement('create index on tmp_section_pts using gist (g)');
 
             DB::statement("create temp table tmp_section on commit drop as
@@ -80,5 +82,19 @@ final class SectionTracer
 
             return ['created' => $created, 'traced' => $traced, 'kept' => $kept, 'without_outline' => $without];
         });
+    }
+
+    /**
+     * After barangay outlines change: their traced sections are traced again inside the new
+     * outlines, so no section keeps the old edge. Sections drawn by hand are left as drawn.
+     *
+     * @param  list<int>  $barangayIds
+     */
+    public static function followBarangays(int $lguId, array $barangayIds): void
+    {
+        $lgu = Lgu::find($lguId);
+        if ($lgu !== null && $barangayIds !== []) {
+            self::run($lgu, replace: true, barangayIds: $barangayIds);
+        }
     }
 }

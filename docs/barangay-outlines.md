@@ -34,7 +34,10 @@ outline on the Tax Map instead of uploading a file:
    the barangay's parcels outside, nothing is saved yet: the overlap is shown in red with the
    number of parcels left outside. Adjust the outline, or select **Save anyway**.
 
-The barangay layer and the city outline follow at once. The change is in the audit log
+The barangay layer and the city outline follow at once, and so do the barangay's sections:
+whenever a barangay outline changes (edited, uploaded or traced again), its traced sections are
+traced again inside the new outline. Sections drawn by hand are left as drawn; check them on the
+Sections layer. The change is in the audit log
 (`boundary_updated`, with the reason). **Earlier outlines** in the same card lists the outlines
 it replaced: **Show** draws one on the map, **Bring back** loads it into the editor to save
 again. Only System Admins can edit outlines (`barangays.manage`); others can view them.

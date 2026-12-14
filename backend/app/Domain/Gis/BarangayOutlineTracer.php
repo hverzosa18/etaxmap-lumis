@@ -145,6 +145,7 @@ class BarangayOutlineTracer
                 $ids = array_column($traced, 'id');
                 DB::update("update barangays b set boundary = ST_Multi(ST_Transform(t.g, 4326)), boundary_source = 'traced', updated_at = now()
                     from tmp_outline t where t.barangay_id = b.id and b.id in (".implode(',', array_fill(0, count($ids), '?')).')', $ids);
+                SectionTracer::followBarangays($lgu->id, $ids);
                 foreach ($traced as $t) {
                     Audit::create([
                         'lgu_id' => $lgu->id,

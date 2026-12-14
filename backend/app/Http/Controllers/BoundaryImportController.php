@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Gis\BarangayBoundaries;
+use App\Domain\Gis\SectionTracer;
 use App\Jobs\ProcessBoundaryImport;
 use App\Models\Barangay;
 use App\Models\BoundaryImport;
@@ -139,6 +140,7 @@ class BoundaryImportController extends Controller
                 FROM boundary_import_features f
                 WHERE f.boundary_import_id = ? AND f.barangay_id = b.id
                 SQL, [$boundaryImport->id]);
+            SectionTracer::followBarangays($boundaryImport->lgu_id, $matched->pluck('barangay_id')->map(fn ($id) => (int) $id)->values()->all());
 
             // Geometry is not a model attribute the auditor sees, so record the change explicitly.
             foreach ($matched as $f) {

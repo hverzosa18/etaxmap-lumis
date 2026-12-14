@@ -110,3 +110,21 @@ it('keeps outline editing to System Admins and checks the shape', function () {
         ->assertUnprocessable();
     expect(Barangay::find($this->greenhills->id)->boundary_source)->toBe('traced');
 });
+
+it('retraces the barangay traced sections inside the new outline and keeps hand-drawn ones', function () {
+    $old = json_encode(outline(121.040, 14.600, 0.004));
+    foreach ([[1, 'traced'], [2, 'drawn']] as [$number, $source]) {
+        DB::insert('insert into sections (lgu_id, barangay_id, number, boundary, boundary_source, created_at, updated_at)
+            values (?, ?, ?, ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON(?), 4326)), ?, now(), now())', [$this->lgu->id, $this->greenhills->id, $number, $old, $source]);
+    }
+    DB::table('parcels')->where('barangay_id', $this->greenhills->id)->update(['section' => 1]);
+
+    // Shrunk to the parcel's corner of the barangay.
+    $this->actingAs($this->admin)->putJson("/api/barangays/{$this->greenhills->id}/boundary", ['geometry' => outline(121.0405, 14.6005, 0.0015)])->assertOk();
+
+    $outside = fn (int $n) => (float) DB::scalar('select ST_Area(ST_Difference(s.boundary, b.boundary)::geography) from sections s join barangays b on b.id = s.barangay_id where s.barangay_id = ? and s.number = ?', [$this->greenhills->id, $n]);
+    // Within the 2 m smoothing of traced sections.
+    expect($outside(1))->toBeLessThan(10.0)
+        ->and(DB::table('sections')->where('barangay_id', $this->greenhills->id)->where('number', 1)->value('boundary_source'))->toBe('traced')
+        ->and($outside(2))->toBeGreaterThan(100000.0);
+});

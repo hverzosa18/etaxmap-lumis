@@ -541,6 +541,9 @@ function drawBarangays() {
     pmIgnore: true,
     snapIgnore: true,
     style: { color: '#B42318', weight: 2, dashArray: '6 4', fill: false },
+    // The barangay whose outline is being edited is left out: its red line would cover the blue
+    // outline being edited, and stay at the old position until saved.
+    filter: (f) => f.properties?.id !== outlineEditing.value?.id,
     // A label at each barangay's centre: a text node, never HTML, as names are edited by users.
     onEachFeature: (f: Feature<MultiPolygon, { id: number; name: string }>, l) => {
       // While a barangay's outline is edited, its neighbours' outlines can be snapped to.
