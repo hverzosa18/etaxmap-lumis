@@ -181,24 +181,29 @@ Encoders, Tax Mappers and Assessors see **Edit parcel** below the details. You c
 - Problems are shown under the field to fix. Nothing is saved until every field is right.
 - **If someone else saved the same parcel while you were editing,** your changes are not saved, so theirs are not overwritten. Choose **Load their version** and make your change again.
 
-Every save is recorded with your name and the time. Changing a parcel's shape comes with the drawing tools (Phase 2).
+Every save is recorded with your name and the time. To change a parcel's shape, use **Edit shape** in the drawing tools (below).
 
 ### Low-bandwidth mode
 
 On a slow connection, turn on **Low-bandwidth mode** to hide parcel labels and the base map. Parcel numbers (the last three digits of the PIN) appear on each parcel when you zoom in very close.
 
-### Drawing tools (Coming)
+### Drawing tools
+
+Tax Mappers and Assessors can draw and edit shapes. Everyone can select parcels and measure.
 
 | Tool | Use |
 |---|---|
-| **Select** | Pick a parcel to see its details (works today) |
-| **Draw parcel** | Click to add corners; click the first point to close the shape. New parcels start as **Draft**. |
-| **Edit vertices** | Drag a corner of the selected parcel. The old shape is kept in its history. |
-| **Split** | Cut a parcel into lots (subdivision). The parent PIN is retired. |
-| **Merge** | Combine two adjacent parcels (consolidation). Both old PINs are retired. |
-| **Measure** | Click two points to measure a distance |
+| **Select** | Pick a parcel to see its details. |
+| **Draw parcel** | Click on the map to place each corner, then click the first corner to finish. Adjust corners if needed, check the barangay, and select **Save as draft**. The barangay is filled in from the barangay outline the shape lies in. The lot number and class are optional, and the PIN is given later in PIN Assignment. |
+| **Edit shape** | Select a parcel, then choose **Edit shape**. Drag a corner to move it, drag the small point in the middle of an edge to add a corner, and right-click a corner to remove it. **Move shape** moves the whole parcel. **Undo** (or Ctrl+Z) steps back. **Save shape** keeps the change; **Cancel** or Esc leaves it as it was. Draft parcels can be deleted here, after you confirm. |
+| **Split**, **Merge** | Coming next (subdivision and consolidation). |
+| **Measure** | **Distance**: click points along a line, then click the last point again to finish. **Area**: click the corners, then click the first one. Results stay on the map until you select **Clear**. Nothing is saved. |
 
-**Snapping** pulls corners onto neighbouring parcels. **Overlap check on save** warns you before a new boundary overlaps another parcel.
+**Snapping** pulls the corner you are placing or dragging onto the nearest corner or edge of a neighbouring parcel. Turn it off for free drawing. The slider sets how close the pointer must be, in screen pixels; the text under **Snapping** says how far that reaches on the ground at the current zoom.
+
+**Overlap check.** While you draw or edit, eTaxMap checks the shape against its neighbours. Overlaps larger than your LGU's tolerance (1 m² unless your System Admin changed it) are shown in red, with the parcels and areas listed. Saving such a shape asks again: fix the shape (snapping usually does it), or choose **Save anyway** if the overlap is real.
+
+**Earlier shapes.** Each time a shape is saved, the old one is kept. In **Edit shape**, tick **Show earlier shapes** to see them as dashed grey outlines. The History tab shows who changed the shape and when.
 
 **Today:** if your LGU has no parcels yet, the map says so and links to Import Data. Developers can add fake test parcels (see the setup guide).
 

@@ -1,0 +1,13 @@
+/* Shared look of the cards over the Tax Map (drawing tools, plan Week 6). */
+/* Docked top-right, so the shape being worked on (framed to its left) stays visible. */
+.card { position: absolute; z-index: 600; top: 56px; right: 12px; width: min(340px, calc(100% - 24px)); max-height: calc(100% - 80px); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px #0002; padding: 12px 14px; display: grid; gap: 10px; font-size: 13px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+header b { color: var(--head); font-size: 14px; }
+.x { border: 0; background: none; font-size: 20px; line-height: 1; cursor: pointer; color: var(--mute); padding: 2px 6px; }
+p { margin: 0; line-height: 1.4; }
+.f { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--head); }
+.f select, .f input { font-weight: 400; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.danger { color: #B42318; border-color: #FDA29B; }
+.row { display: flex; align-items: center; gap: 8px; }

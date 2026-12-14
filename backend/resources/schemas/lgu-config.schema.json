@@ -81,6 +81,10 @@
       "additionalProperties": false,
       "required": ["area_tolerance_percent"],
       "properties": {
+        "overlap_tolerance_sqm": {
+          "description": "Overlaps between parcels up to this many square metres are not reported when a shape is saved.",
+          "type": "number", "minimum": 0, "maximum": 1000
+        },
         "area_tolerance_percent": {
           "description": "Warn when a parcel's mapped area differs from its titled area by more than this percentage.",
           "type": "number", "minimum": 0, "maximum": 100

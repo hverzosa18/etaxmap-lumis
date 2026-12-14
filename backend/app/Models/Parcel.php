@@ -10,6 +10,7 @@ use Database\Factories\ParcelFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
@@ -71,6 +72,12 @@ class Parcel extends Model implements Auditable
     protected static function booted(): void
     {
         static::updating(function (Parcel $parcel) {
+            // Keep the shape being replaced (plan Day 32). The row still holds it at this point.
+            if ($parcel->isDirty('geom')) {
+                DB::insert('insert into parcel_geometry_versions (lgu_id, parcel_id, version, geom, area_sqm, replaced_by, replaced_at)
+                    select lgu_id, id, version, geom, area_sqm, ?, now() from parcels where id = ? and geom is not null',
+                    [auth()->id(), $parcel->id]);
+            }
             $parcel->version = $parcel->version + 1;
         });
     }

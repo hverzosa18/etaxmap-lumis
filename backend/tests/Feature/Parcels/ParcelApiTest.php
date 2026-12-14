@@ -82,7 +82,7 @@ it('warns when the mapped area is far from the titled area', function () {
         ->assertJsonPath('data.warnings.0.code', 'area_mismatch')
         ->assertJsonPath('data.area_difference_percent', fn ($p) => $p > 20 && $p < 30);
 
-    $this->actingAs($this->mapper)->postJson('/api/parcels', newParcel(['titled_area_sqm' => 490, 'lot_no' => '13']))
+    $this->actingAs($this->mapper)->postJson('/api/parcels', newParcel(['titled_area_sqm' => 490, 'lot_no' => '13', 'geometry' => lot(121.0460)]))
         ->assertCreated()->assertJsonPath('data.warnings', []);
 });
 

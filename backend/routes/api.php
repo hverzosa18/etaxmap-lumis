@@ -10,6 +10,7 @@ use App\Http\Controllers\OwnerController;
 use App\Http\Controllers\ParcelController;
 use App\Http\Controllers\ParcelHistoryController;
 use App\Http\Controllers\ParcelMapController;
+use App\Http\Controllers\ParcelShapeController;
 use App\Http\Middleware\ResolveLgu;
 use Illuminate\Support\Facades\Route;
 
@@ -54,6 +55,9 @@ Route::middleware(['auth:sanctum', ResolveLgu::class])->group(function () {
     Route::get('/parcels/map', ParcelMapController::class)->name('parcels.map');
     Route::get('/parcels/by-pin/{pin}', [ParcelController::class, 'byPin'])->name('parcels.by-pin');
     Route::post('/parcels', [ParcelController::class, 'store'])->name('parcels.store');
+    // Drawing tools (plan Days 32 and 34).
+    Route::post('/parcels/shape-check', [ParcelShapeController::class, 'check'])->name('parcels.shape-check');
+    Route::get('/parcels/{parcel}/shapes', [ParcelShapeController::class, 'versions'])->whereNumber('parcel')->name('parcels.shapes');
     Route::get('/parcels/{parcel}', [ParcelController::class, 'show'])->whereNumber('parcel')->name('parcels.show');
     Route::get('/parcels/{parcel}/history', ParcelHistoryController::class)->whereNumber('parcel')->name('parcels.history');
     Route::patch('/parcels/{parcel}', [ParcelController::class, 'update'])->whereNumber('parcel')->name('parcels.update');

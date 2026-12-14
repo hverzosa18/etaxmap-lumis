@@ -5,10 +5,15 @@ import type { Feature, MultiPolygon } from 'geojson'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { RouterLink } from 'vue-router'
 import { fetchBarangayBoundaries, fetchLguOutline } from '@/lib/api'
-import { assessLabel, fetchParcel, listParcels, taxLabel, type ParcelMapProps } from '@/lib/parcels'
+import { assessLabel, fetchParcel, listParcels, taxLabel, type ApiParcel, type ParcelMapProps } from '@/lib/parcels'
+import { formatLength } from '@/lib/geometry'
+import { useMapTools } from '@/composables/useMapTools'
 import { useLgu } from '@/composables/useLgu'
 import { useViewportParcels } from '@/composables/useViewportParcels'
 import ParcelPanel from '@/components/ParcelPanel.vue'
+import DrawParcelCard from '@/components/map/DrawParcelCard.vue'
+import EditShapeCard from '@/components/map/EditShapeCard.vue'
+import MeasureCard from '@/components/map/MeasureCard.vue'
 import { CLASSIFICATIONS, DEFAULT_MAP_VIEW, NOT_CLASSIFIED, STATUS_COLORS, UNCLASSIFIED_COLOR, type ColorBy } from '@/data/reference'
 import { useParcelStore } from '@/stores/parcels'
 import { useSessionStore } from '@/stores/session'
@@ -46,17 +51,68 @@ const COLOR_BY = computed<Array<{ key: ColorBy; label: string }>>(() => [
 ])
 if (store.colorBy === 'tax' && !canSeeTax.value) store.colorBy = 'cls'
 
+// ---------------------------------------------------------------- drawing tools (plan Week 6)
+const tools = useMapTools()
+const canEditShapes = computed(() => session.can('parcels.geometry.edit'))
+/** The parcel whose shape is being edited. */
+const editing = ref<ApiParcel | null>(null)
+
 const TOOLS = [
   { key: 'select', label: '↖ Select' },
-  { key: 'draw', label: '✎ Draw parcel', day: 31 },
-  { key: 'edit', label: '◇ Edit vertices', day: 32 },
+  { key: 'draw', label: '✎ Draw parcel', shapes: true },
+  { key: 'edit', label: '◇ Edit shape', shapes: true },
   { key: 'split', label: '✂ Split', day: 36 },
   { key: 'merge', label: '⊞ Merge', day: 37 },
-  { key: 'measure', label: '📏 Measure', day: 35 },
+  { key: 'measure', label: '📏 Measure' },
 ] as const
-function pickTool(t: (typeof TOOLS)[number]) {
-  if ('day' in t) toast.show(`${t.label.slice(2)} arrives in Phase 2 (plan Day ${t.day}) with Leaflet-Geoman`)
+
+async function pickTool(t: (typeof TOOLS)[number]) {
+  if ('day' in t) return toast.show(`${t.label.slice(2)} arrives with plan Day ${t.day}`)
+  if ('shapes' in t && !canEditShapes.value) return toast.show('Drawing and editing shapes is for Tax Mappers and Assessors')
+  if (t.key === 'select') return tools.stop()
+  if (t.key === 'draw') return tools.startDraw()
+  if (t.key === 'measure') return tools.startMeasure('Line')
+  // Edit shape: the selected parcel, with its full shape.
+  if (!store.selectedId) return toast.show('Select a parcel on the map first, then choose Edit shape')
+  try {
+    const parcel = await queryClient.fetchQuery({ queryKey: ['parcel', store.selectedId], queryFn: () => fetchParcel(store.selectedId!), staleTime: 0 })
+    if (!parcel.geometry) return toast.show(`${parcel.pin ?? 'This parcel'} has no shape yet. Use Draw parcel.`)
+    editing.value = parcel
+    tools.startEdit(parcel.geometry, shapes.get(parcel.id))
+  } catch {
+    toast.show('That parcel could not be loaded')
+  }
 }
+watch(
+  () => tools.tool.value,
+  (t) => {
+    if (t !== 'edit') editing.value = null
+  },
+)
+watch(() => ({ ...tools.snapping }), tools.applySnapping)
+
+function onDrawn(parcel: ApiParcel) {
+  tools.stop()
+  viewport.refresh()
+  store.select(parcel.id)
+}
+function onShapeSaved(parcel: ApiParcel) {
+  tools.stop()
+  viewport.refresh()
+  store.select(parcel.id)
+}
+function onDeleted() {
+  tools.stop()
+  store.select(null)
+  viewport.refresh()
+}
+
+const HINTS: Record<string, string> = {
+  draw: 'Draw mode · click to place corners, click the first corner to finish',
+  edit: 'Edit mode · drag corners, or move the whole shape',
+  measure: 'Measure mode · click to place points',
+}
+const overlapTolerance = computed(() => lgu.value?.config.mapping.overlap_tolerance_sqm ?? 1)
 
 const lowBandwidth = ref(false)
 
@@ -146,7 +202,8 @@ function drawParcels() {
       onEachFeature: (f: Feature<MultiPolygon, ParcelMapProps>, layer) => {
         const id = f.properties.id
         shapes.set(id, layer as L.Path)
-        layer.on('click', () => store.select(id))
+        // While a drawing tool is on, clicks belong to the tool.
+        layer.on('click', () => tools.tool.value === 'select' && store.select(id))
         layer.on('mouseover', () => {
           hovered = id
           restyleOne(id)
@@ -178,7 +235,7 @@ function drawLabels() {
     const label = document.createElement('span')
     label.textContent = props.pin.slice(-3)
     groups.labels.addLayer(
-      L.marker(bounds.getCenter(), { interactive: false, icon: L.divIcon({ className: 'plabel', html: label, iconSize: [30, 12] }) }),
+      L.marker(bounds.getCenter(), { interactive: false, pmIgnore: true, snapIgnore: true, icon: L.divIcon({ className: 'plabel', html: label, iconSize: [30, 12] }) }),
     )
   }
 }
@@ -228,10 +285,15 @@ onMounted(() => {
     coords.value = `${e.latlng.lat.toFixed(5)}° N, ${e.latlng.lng.toFixed(5)}° E`
   })
   viewport.attach(map)
+  tools.attach(map)
   if (store.focusId) zoomTo(store.focusId)
 })
 
-onBeforeUnmount(() => map?.remove())
+onBeforeUnmount(() => {
+  tools.stop()
+  tools.detach()
+  map?.remove()
+})
 
 // ---------------------------------------------------------------- zoom to a parcel (search, parcel list)
 async function zoomTo(id: number) {
@@ -258,8 +320,11 @@ function drawBarangays() {
   const data = boundaries.data.value
   if (!map || !data) return
   groups.brgy.clearLayers()
+  // Boundaries and their labels are not parcels: drawing tools never snap to them.
   const layer = L.geoJSON(data, {
     interactive: false,
+    pmIgnore: true,
+    snapIgnore: true,
     style: { color: '#B42318', weight: 2, dashArray: '6 4', fill: false },
     // A label at each barangay's centre: a text node, never HTML, as names are edited by users.
     onEachFeature: (f: Feature<MultiPolygon, { name: string }>, l) => {
@@ -268,6 +333,8 @@ function drawBarangays() {
       groups.brgy.addLayer(
         L.marker((l as L.Polygon).getBounds().getCenter(), {
           interactive: false,
+          pmIgnore: true,
+          snapIgnore: true,
           icon: L.divIcon({ className: 'brgy-label', html: label, iconSize: undefined }),
         }),
       )
@@ -293,7 +360,7 @@ function drawCity() {
     { color: '#FFFFFF', weight: 7, opacity: 0.7 },
     { color: '#1D2939', weight: 3, opacity: 1 },
   ])
-    groups.city.addLayer(L.geoJSON(data as Feature<MultiPolygon>, { interactive: false, style: { ...style, fill: false } }))
+    groups.city.addLayer(L.geoJSON(data as Feature<MultiPolygon>, { interactive: false, pmIgnore: true, snapIgnore: true, style: { ...style, fill: false } }))
 }
 watch(() => outline.data.value, drawCity)
 
@@ -354,10 +421,31 @@ function onSaved() {
 
       <div class="sec">DRAWING TOOLS</div>
       <div class="tools">
-        <button v-for="t in TOOLS" :key="t.key" :class="{ on: t.key === 'select' }" @click="pickTool(t)">{{ t.label }}</button>
+        <button
+          v-for="t in TOOLS"
+          :key="t.key"
+          :class="{ on: t.key === tools.tool.value, later: 'day' in t || ('shapes' in t && !canEditShapes) }"
+          :aria-pressed="t.key === tools.tool.value"
+          @click="pickTool(t)"
+        >
+          {{ t.label }}
+        </button>
       </div>
-      <label class="tg"><span>Snapping<small>Vertices · 2.0 m tolerance · Phase 2</small></span><input type="checkbox" checked disabled /></label>
-      <label class="tg"><span>Overlap check on save<small>Warn before saving · Phase 2</small></span><input type="checkbox" checked disabled /></label>
+      <label class="tg">
+        <span>Snapping<small>To neighbouring corners and edges · within {{ tools.snapping.px }} px, about {{ formatLength(tools.snapMetres.value) }} at this zoom</small></span>
+        <input v-model="tools.snapping.on" type="checkbox" />
+      </label>
+      <input
+        v-model.number="tools.snapping.px"
+        class="range"
+        type="range"
+        min="4"
+        max="40"
+        step="1"
+        :disabled="!tools.snapping.on"
+        aria-label="Snapping distance in screen pixels"
+      />
+      <div class="tg"><span>Overlap check on save<small>Overlaps over {{ overlapTolerance }} m² are shown in red and need Save anyway</small></span></div>
       <label class="tg"><span>Low-bandwidth mode<small>Hide labels and the base map</small></span><input v-model="lowBandwidth" type="checkbox" /></label>
     </aside>
 
@@ -367,8 +455,12 @@ function onSaved() {
         <template v-if="viewport.error.value">{{ viewport.error.value }}</template>
         <template v-else-if="viewport.tooFar.value && visible.parcels">Zoom in to see parcels</template>
         <template v-else-if="viewport.data.value?.truncated">Showing the first {{ parcelCount.slice(0, -1) }} parcels · zoom in to see all</template>
+        <template v-else-if="HINTS[tools.tool.value]">{{ HINTS[tools.tool.value] }}</template>
         <template v-else>Select mode · click a parcel to view its details</template>
       </div>
+      <DrawParcelCard v-if="tools.tool.value === 'draw'" :tools="tools" @saved="onDrawn" />
+      <EditShapeCard v-if="tools.tool.value === 'edit' && editing" :key="editing.id" :tools="tools" :parcel="editing" @saved="onShapeSaved" @deleted="onDeleted" />
+      <MeasureCard v-if="tools.tool.value === 'measure'" :tools="tools" />
       <div v-if="anyParcels.data.value === false" class="ov nodata">
         <b>No parcels on the map yet</b>
         <span class="mute">Parcels appear here once your tax map is imported or drawn.</span>
@@ -392,6 +484,7 @@ function onSaved() {
 </template>
 
 <style>
+.measure-tip { font: 600 12px/1.2 inherit; background: #fff; border: 1px solid #7A2E0E; color: #7A2E0E; box-shadow: none; }
 .brgy-label { color: #B42318; font: 600 12px/1.2 inherit; text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff; transform: translate(-50%, -50%); }
 </style>
 
@@ -414,6 +507,8 @@ function onSaved() {
 .tools button { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 8px 10px; font-size: 13px; font-weight: 500; cursor: pointer; min-height: 40px; text-align: left; }
 .tools button.on { border-color: var(--blue); background: var(--blueBg); color: var(--blue); font-weight: 600; }
 .tg input:disabled { opacity: 0.5; cursor: not-allowed; }
+.tools button.later { color: var(--mute); }
+.range { width: 100%; accent-color: var(--navy); margin-top: -6px; }
 
 .mapw { position: relative; background: var(--mapbg); overflow: hidden; }
 .map { position: absolute; inset: 0; }

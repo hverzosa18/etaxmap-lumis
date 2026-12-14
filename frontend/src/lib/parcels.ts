@@ -1,5 +1,5 @@
 import axios from 'axios'
-import type { FeatureCollection, MultiPolygon } from 'geojson'
+import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson'
 import { api } from '@/lib/api'
 import type { AssessStatus, TaxStatus } from '@/data/reference'
 import { boxParam, type Box } from '@/lib/viewport'
@@ -118,8 +118,71 @@ export type ParcelChanges = Partial<
   Pick<ApiParcel, 'pin' | 'barangay_id' | 'lot_no' | 'block_no' | 'survey_no' | 'title_no' | 'owner_id' | 'classification' | 'titled_area_sqm' | 'assessment_status' | 'remarks'>
 >
 
-export async function updateParcel(id: number, version: number, changes: ParcelChanges): Promise<ApiParcel> {
+/** A shape change, and whether to save it even though it overlaps other parcels. */
+export interface ShapeChange {
+  geometry?: Polygon | MultiPolygon
+  accept_overlaps?: boolean
+}
+
+export async function updateParcel(id: number, version: number, changes: ParcelChanges & ShapeChange): Promise<ApiParcel> {
   const { data } = await api.patch<{ data: ApiParcel }>(`/parcels/${id}`, { ...changes, version })
+  return data.data
+}
+
+// --- Drawing tools (plan Week 6) ---
+
+/** Where a shape overlaps other parcels: one feature per parcel, largest overlap first. */
+export type Overlaps = FeatureCollection<Polygon | MultiPolygon, { parcel_id: number; pin: string | null; overlap_sqm: number }>
+
+/** A drawn parcel: barangay and class may be left out (taken from the map / set later). */
+export interface NewParcel extends ShapeChange {
+  geometry: Polygon | MultiPolygon
+  barangay_id?: number | null
+  lot_no?: string | null
+  classification?: string | null
+}
+
+export async function createParcel(parcel: NewParcel): Promise<ApiParcel> {
+  const { data } = await api.post<{ data: ApiParcel }>('/parcels', parcel)
+  return data.data
+}
+
+export async function deleteParcel(id: number): Promise<void> {
+  await api.delete(`/parcels/${id}`)
+}
+
+export interface ShapeCheck {
+  tolerance_sqm: number
+  /** The barangay whose outline holds the shape, if any. */
+  barangay_id: number | null
+  overlaps: Overlaps
+}
+
+/** Overlaps and barangay for a shape before it is saved; ignoreId leaves out the parcel being edited. */
+export async function checkShape(geometry: Polygon | MultiPolygon, ignoreId?: number | null, signal?: AbortSignal): Promise<ShapeCheck> {
+  const { data } = await api.post<{ data: ShapeCheck }>('/parcels/shape-check', { geometry, ignore_parcel_id: ignoreId ?? null }, { signal })
+  return data.data
+}
+
+/** The overlaps a refused save sent back (HTTP 422 with an overlaps collection), if any. */
+export function overlapsFrom(e: unknown): Overlaps | null {
+  if (!axios.isAxiosError(e) || e.response?.status !== 422) return null
+  const overlaps = (e.response.data as { overlaps?: Overlaps } | undefined)?.overlaps
+  return overlaps?.features?.length ? overlaps : null
+}
+
+export interface ShapeVersion {
+  id: number
+  version: number
+  area_sqm: number | null
+  replaced_by: string | null
+  replaced_at: string
+  geometry: MultiPolygon
+}
+
+/** The parcel's earlier shapes, newest first. */
+export async function fetchShapeVersions(id: number): Promise<ShapeVersion[]> {
+  const { data } = await api.get<{ data: ShapeVersion[] }>(`/parcels/${id}/shapes`)
   return data.data
 }
 

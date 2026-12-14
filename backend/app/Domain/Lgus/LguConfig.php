@@ -34,8 +34,9 @@ final class LguConfig
             'tax_rates' => ['basic_percent' => null, 'sef_percent' => null],
             'machinery' => ['depreciation_percent_per_year' => null, 'minimum_residual_percent' => null],
             'active_smv' => null,
-            // Warn when mapped and titled areas differ by more than this (plan Day 19).
-            'mapping' => ['area_tolerance_percent' => 10],
+            // Warn when mapped and titled areas differ by more than this (plan Day 19); ignore
+            // overlaps between parcels up to this many square metres when saving (plan Day 34).
+            'mapping' => ['area_tolerance_percent' => 10, 'overlap_tolerance_sqm' => 1],
         ];
     }
 

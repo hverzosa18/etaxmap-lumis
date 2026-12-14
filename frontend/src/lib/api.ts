@@ -150,7 +150,7 @@ export interface LguConfig {
   machinery: { depreciation_percent_per_year: number | null; minimum_residual_percent: number | null }
   active_smv: { ordinance_no: string; effective_year: number } | null
   /** Warn when a parcel's mapped and titled areas differ by more than this percentage. */
-  mapping: { area_tolerance_percent: number }
+  mapping: { area_tolerance_percent: number; overlap_tolerance_sqm?: number }
 }
 
 export interface ApiLguDetail {
