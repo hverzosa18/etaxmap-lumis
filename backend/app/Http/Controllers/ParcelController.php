@@ -48,6 +48,8 @@ class ParcelController extends Controller
                 ? $q->whereNotNull('pin') : $q->whereNull('pin')),
             // Handled below: retired parcels are left out unless asked for.
             AllowedFilter::callback('retired', fn () => null),
+            // Parcels created by one data import (plan Week 8).
+            AllowedFilter::callback('import', fn (Builder $q, $value) => $q->where('source_ref', 'like', 'import:'.(int) $value.':%')),
             AllowedFilter::callback('has_geometry', fn (Builder $q, $value) => filter_var($value, FILTER_VALIDATE_BOOLEAN)
                 ? $q->whereNotNull('geom') : $q->whereNull('geom')),
             AllowedFilter::callback('q', function (Builder $q, $value) {

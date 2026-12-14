@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useInfiniteQuery } from '@tanstack/vue-query'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { CLASSIFICATIONS, NOT_CLASSIFIED } from '@/data/reference'
 import { errorMessage } from '@/lib/api'
@@ -14,6 +14,7 @@ import { useSessionStore } from '@/stores/session'
 import { useToastStore } from '@/stores/toast'
 
 const router = useRouter()
+const route = useRoute()
 const store = useParcelStore()
 const session = useSessionStore()
 const toast = useToastStore()
@@ -28,7 +29,8 @@ const canSeeTax = computed(() => session.can('tax.view'))
 
 // The search box waits for a pause in typing; the dropdowns apply at once.
 const q = ref('')
-const filters = reactive<ParcelFilters>({ q: '', barangay_id: '', classification: '', assessment_status: '' })
+const fromImport = Number(route.query.import) || ''
+const filters = reactive<ParcelFilters>({ q: '', barangay_id: '', classification: '', assessment_status: '', import: fromImport })
 let timer: ReturnType<typeof setTimeout> | undefined
 watch(q, (v) => {
   clearTimeout(timer)
@@ -66,6 +68,7 @@ function open(id: number) {
     <div class="card">
       <div class="chead">
         <h2>{{ rows.length.toLocaleString() }}{{ query.hasNextPage.value ? '+' : '' }} parcels{{ filtered ? ' match' : '' }}</h2>
+        <button v-if="filters.import" class="btn" @click="filters.import = ''; router.replace({ query: {} })">From import #{{ filters.import }} ✕</button>
       </div>
       <div class="filters">
         <input v-model="q" type="search" placeholder="Search PIN, owner, lot or title no." aria-label="Search parcels" />

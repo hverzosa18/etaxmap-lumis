@@ -86,6 +86,8 @@ export interface ParcelFilters {
   /** A class code, or 'none' for parcels not classified yet. */
   classification?: string
   assessment_status?: AssessmentCode | ''
+  /** Parcels created by one data import (Import Data links here). */
+  import?: number | ''
 }
 
 export interface ParcelPage {

@@ -9,6 +9,7 @@ use App\Http\Controllers\Lgu\UserController;
 use App\Http\Controllers\OwnerController;
 use App\Http\Controllers\ParcelController;
 use App\Http\Controllers\ParcelHistoryController;
+use App\Http\Controllers\ParcelImportController;
 use App\Http\Controllers\ParcelMapController;
 use App\Http\Controllers\ParcelShapeController;
 use App\Http\Controllers\ParcelSplitMergeController;
@@ -85,6 +86,17 @@ Route::middleware(['auth:sanctum', ResolveLgu::class])->group(function () {
     Route::get('/sections/map', [SectionController::class, 'map'])->name('sections.map');
     Route::post('/sections', [SectionController::class, 'store'])->name('sections.store');
     Route::post('/sections/trace', [SectionController::class, 'trace'])->name('sections.trace');
+
+    // Data imports (plan Week 8).
+    Route::get('/imports', [ParcelImportController::class, 'index'])->name('imports.index');
+    Route::post('/imports', [ParcelImportController::class, 'store'])->name('imports.store');
+    Route::get('/imports/{parcelImport}', [ParcelImportController::class, 'show'])->name('imports.show');
+    Route::put('/imports/{parcelImport}/mapping', [ParcelImportController::class, 'mapping'])->name('imports.mapping');
+    Route::get('/imports/{parcelImport}/rows', [ParcelImportController::class, 'rows'])->name('imports.rows');
+    Route::get('/imports/{parcelImport}/map', [ParcelImportController::class, 'map'])->name('imports.map');
+    Route::get('/imports/{parcelImport}/report', [ParcelImportController::class, 'report'])->name('imports.report');
+    Route::post('/imports/{parcelImport}/commit', [ParcelImportController::class, 'commit'])->name('imports.commit');
+    Route::delete('/imports/{parcelImport}', [ParcelImportController::class, 'destroy'])->name('imports.destroy');
     Route::get('/sections/{section}', [SectionController::class, 'show'])->whereNumber('section')->name('sections.show');
     Route::patch('/sections/{section}', [SectionController::class, 'update'])->whereNumber('section')->name('sections.update');
     Route::delete('/sections/{section}', [SectionController::class, 'destroy'])->whereNumber('section')->name('sections.destroy');

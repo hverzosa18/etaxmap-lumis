@@ -226,14 +226,32 @@ The parcel registry as a table: PIN, barangay, lot and block, declared owner, cl
 
 ---
 
-## 8. Import Data (Coming)
+## 8. Import Data
 
-Brings your existing tax map and records into the system in four steps. Nothing is saved until the last step.
+Brings your existing tax map and records into the system. Only System Admins and Tax Mappers can import. Each file is read and checked first; **nothing is saved to your parcels until you choose Import**.
 
-1. **Upload** a zipped Shapefile, GeoJSON, DXF (CAD), Excel or CSV file (up to 200 MB). The system detects the coordinate system, including PRS92 and Luzon 1911, and converts it.
-2. **Map columns:** match each column in your file to a parcel field (PIN, lot no., owner and so on).
-3. **Validate:** review errors and warnings, such as broken shapes, duplicate PINs, areas that differ from the title, and features outside the LGU. Download the report if you need it.
-4. **Commit:** the parcels are written in the background. The import job list shows progress.
+**What you can import**
+
+| File | What it brings in |
+|---|---|
+| Zipped Shapefile (.zip with .shp, .shx, .dbf and ideally .prj), GeoJSON, KML/KMZ, GeoPackage | Parcel shapes, with their PIN, lot no., owner and other details from the attribute columns |
+| DXF or DWG drawing (CAD) | Parcel shapes from closed lines. Choose which CAD layers hold the lots; text written inside a lot (such as "LOT 5") comes in as the column *Label inside* |
+| CSV, Excel (.xlsx), OpenDocument (.ods) | Details only (owner, title no., lot no., area and so on) for parcels **already on the map**, found by PIN or by lot no. |
+
+Files can be up to 200 MB.
+
+**Steps**
+
+1. **Upload.** Drop the file on the Import Data page, or click to choose it. A CAD drawing never says its coordinate system, and an old Shapefile may have no .prj file: choose it from the list (PRS92 zones 1 to 5, Luzon 1911 zones 1 to 5, WGS 84 / UTM, or plain longitude and latitude). Metro Manila maps are usually **PRS92 zone 3**. GeoJSON and KML are always longitude and latitude. The file is read in the background; you can leave the page.
+2. **Choose columns.** Each parcel field shows the column the system guessed from its name, with sample values. Change any that are wrong, or set *not imported*. For a CAD file or a workbook with several sheets, tick the layers or sheets to import. For shapes, choose what happens when a PIN is already on the map: skip the row, or replace that parcel's shape and details (the old shape is kept in its history). For a spreadsheet, choose whether to find parcels by PIN or by lot no.; map a barangay column too when the same lot no. appears in more than one barangay.
+3. **Check rows.** Every row is checked. The results show how many rows are new, will update a parcel, have warnings, have errors, or are skipped.
+   - **Errors** (left out): no closed shape, a shape outside every barangay or outside the Philippines, a shape already on the map, an unknown barangay, or a spreadsheet row whose parcel cannot be found.
+   - **Warnings** (imported as they are): a PIN that does not fit your format or does not match the barangay's code (the PIN is left out and can be given later on PIN Assignment), a repeated PIN in the file, an unknown class, a mapped area that differs from the titled area, or shapes that overlap.
+   - **Skipped**: PINs already on the map (unless you chose to replace them), the same shape twice in a file, spreadsheet rows that change nothing, and loose lines and text in a CAD drawing.
+   The **review map** shows the shapes coloured by result; click a shape to find its row. **Download report (CSV)** gives every row with its notes, to fix in the source file. Change the columns and choose **Check again** as often as you need.
+4. **Import.** Choose **Import** and confirm. The rows are saved in one step: if anything fails, nothing is saved. New parcels start as **drafts**; owners are matched by name or added. Afterwards, *See the new parcels* opens the Parcels list filtered to this import, and PIN Assignment gives PINs to the ones without.
+
+An import that has not been imported yet can be deleted with its file. Every change an import makes is recorded in the parcels' change history under your name.
 
 ---
 

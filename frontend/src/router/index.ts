@@ -48,6 +48,13 @@ const router = createRouter({
       meta: { title: 'Import Data', nav: true, permission: 'imports.run' },
     },
     {
+      path: '/import/:id(\\d+)',
+      name: 'import-detail',
+      component: () => import('@/views/ImportDetailView.vue'),
+      props: true,
+      meta: { title: 'Import Data', permission: 'imports.run' },
+    },
+    {
       path: '/pin-assignment',
       name: 'pin-assignment',
       component: () => import('@/views/PinAssignmentView.vue'),

@@ -7,6 +7,7 @@ use App\Models\BoundaryImport;
 use App\Models\Lgu;
 use App\Models\Owner;
 use App\Models\Parcel;
+use App\Models\ParcelImport;
 use App\Models\PinRequest;
 use App\Models\Section;
 use App\Models\User;
@@ -121,6 +122,10 @@ function foreignRecord(string $parameter, Lgu $a): int|string|null
         'pinRequest' => PinRequest::withoutGlobalScopes()->firstOrCreate(
             ['parcel_id' => foreignParcel($a)->id, 'status' => 'pending'],
             ['lgu_id' => $a->id, 'pin' => '137-14-001-01-999', 'reason' => 'Test'],
+        )->id,
+        'parcelImport' => ParcelImport::withoutGlobalScopes()->firstOrCreate(
+            ['lgu_id' => $a->id, 'path' => 'lgus/test/imports/a.geojson'],
+            ['kind' => 'parcels', 'format' => 'geojson', 'original_name' => 'a.geojson', 'status' => 'validated'],
         )->id,
         default => null,
     };
