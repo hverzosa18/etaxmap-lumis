@@ -2,16 +2,14 @@
 
 namespace App\Domain\Machinery;
 
-use App\Domain\Imports\ImportReader;
+use App\Domain\Imports\Sheet;
 use App\Domain\Lgus\LguConfig;
 use App\Http\Controllers\MachineryController;
 use App\Models\Building;
 use App\Models\Lgu;
 use App\Models\Machinery;
 use App\Models\Parcel;
-use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Process;
 use RuntimeException;
 
 /**
@@ -62,14 +60,14 @@ final class MachineryImport
      */
     public function run(string $file, string $extension, int $userId, bool $save): array
     {
-        $rows = self::read($file, $extension);
+        $rows = Sheet::read($file, $extension);
         if ($rows === []) {
             throw new RuntimeException('The file has no rows under its header row.');
         }
         if (count($rows) > self::MAX_ROWS) {
             throw new RuntimeException('The file has '.number_format(count($rows)).' rows. Import at most '.number_format(self::MAX_ROWS).' at a time.');
         }
-        [$map, $unknown] = self::columns(array_keys($rows[0]));
+        [$map, $unknown] = Sheet::columns(array_keys($rows[0]), self::COLUMNS);
         foreach (['pin', 'name', 'acquisition_cost'] as $needed) {
             if (! isset($map[$needed])) {
                 throw new RuntimeException('The file has no '.self::COLUMNS[$needed][0].' column. Use the template, or name the columns as it does.');
@@ -134,70 +132,6 @@ final class MachineryImport
     }
 
     /**
-     * The sheet's rows as column => text, every cell read as text.
-     *
-     * @return list<array<string, string>>
-     */
-    public static function read(string $file, string $extension): array
-    {
-        $args = ['ogr2ogr', '-f', 'GeoJSONSeq', '/vsistdout/', $file];
-        if ($extension === 'csv') {
-            array_push($args, '-oo', 'AUTODETECT_TYPE=NO');
-        } else {
-            // The first sheet only.
-            $info = Process::timeout(60)->run(['ogrinfo', '-ro', '-so', '-json', $file]);
-            $layers = json_decode($info->output(), true)['layers'] ?? null;
-            if (! $info->successful() || ! is_array($layers) || $layers === []) {
-                throw new RuntimeException('The file could not be read: '.ImportReader::gdalError($info->errorOutput()));
-            }
-            array_push($args, (string) $layers[0]['name'], '-oo', 'FIELD_TYPES=STRING', '-oo', 'HEADERS=FORCE');
-        }
-        $result = Process::timeout(120)->run($args);
-        if (! $result->successful()) {
-            throw new RuntimeException('The file could not be read: '.ImportReader::gdalError($result->errorOutput()));
-        }
-        $rows = [];
-        foreach (explode("\n", $result->output()) as $line) {
-            $feature = json_decode(trim($line, "\x1e\r\n "), true);
-            if (is_array($feature) && is_array($feature['properties'] ?? null)) {
-                $rows[] = array_map(fn ($v) => is_scalar($v) ? (string) $v : '', $feature['properties']);
-            }
-        }
-
-        return $rows;
-    }
-
-    /**
-     * Which column holds each field, and the columns not used.
-     *
-     * @param  list<string>  $headers
-     * @return array{0: array<string, string>, 1: list<string>}
-     */
-    public static function columns(array $headers): array
-    {
-        $norm = fn (string $s) => trim((string) preg_replace('/[^a-z0-9]+/', ' ', strtolower($s)));
-        $map = [];
-        $unknown = [];
-        foreach ($headers as $header) {
-            $key = $norm($header);
-            $field = null;
-            foreach (self::COLUMNS as $f => $names) {
-                if (in_array($key, $names, true) || $key === str_replace('_', ' ', $f)) {
-                    $field = $f;
-                    break;
-                }
-            }
-            if ($field !== null && ! isset($map[$field])) {
-                $map[$field] = $header;
-            } else {
-                $unknown[] = $header;
-            }
-        }
-
-        return [$map, $unknown];
-    }
-
-    /**
      * The LGU's active parcels named in the sheet, by PIN.
      *
      * @param  list<array<string, string>>  $rows
@@ -235,16 +169,16 @@ final class MachineryImport
         foreach (['name', 'brand', 'model', 'serial_no', 'capacity', 'remarks'] as $f) {
             $data[$f] = ($fields[$f] ?? '') === '' ? null : $fields[$f];
         }
-        $data['kind'] = self::choice($fields['kind'] ?? '', Machinery::KINDS) ?? (($fields['kind'] ?? '') === '' ? 'other' : $fields['kind']);
-        $data['condition'] = ($fields['condition'] ?? '') === '' ? null : (self::choice($fields['condition'], Machinery::CONDITIONS) ?? $fields['condition']);
-        $data['status'] = ($fields['status'] ?? '') === '' ? 'in_use' : (self::choice($fields['status'], Machinery::STATUSES) ?? $fields['status']);
+        $data['kind'] = Sheet::choice($fields['kind'] ?? '', Machinery::KINDS) ?? (($fields['kind'] ?? '') === '' ? 'other' : $fields['kind']);
+        $data['condition'] = ($fields['condition'] ?? '') === '' ? null : (Sheet::choice($fields['condition'], Machinery::CONDITIONS) ?? $fields['condition']);
+        $data['status'] = ($fields['status'] ?? '') === '' ? 'in_use' : (Sheet::choice($fields['status'], Machinery::STATUSES) ?? $fields['status']);
         foreach (['acquisition_cost', 'freight_cost', 'installation_cost', 'other_cost', 'useful_life_years'] as $f) {
             $raw = $fields[$f] ?? '';
-            $clean = str_replace([',', '₱', 'PHP', 'Php', ' '], '', $raw);
+            $number = Sheet::number($raw);
             if ($raw === '') {
                 $data[$f] = null;
-            } elseif (is_numeric($clean)) {
-                $data[$f] = $f === 'useful_life_years' ? (int) round((float) $clean) : (float) $clean;
+            } elseif ($number !== null) {
+                $data[$f] = $f === 'useful_life_years' ? (int) round($number) : $number;
             } else {
                 $errors[] = [$f, "\"{$raw}\" is not a number."];
             }
@@ -253,7 +187,7 @@ final class MachineryImport
             $raw = $fields[$f] ?? '';
             if ($raw === '') {
                 $data[$f] = null;
-            } elseif (($date = self::date($raw)) !== null) {
+            } elseif (($date = Sheet::date($raw)) !== null) {
                 $data[$f] = $date;
             } else {
                 $errors[] = [$f, "\"{$raw}\" is not a date. Write dates as 2019-05-31 or 05/31/2019."];
@@ -261,39 +195,6 @@ final class MachineryImport
         }
 
         return $data;
-    }
-
-    /**
-     * A code or its label (or the label's first words, e.g. "Power").
-     *
-     * @param  array<string, string>  $options
-     */
-    private static function choice(string $value, array $options): ?string
-    {
-        $v = strtolower(trim($value));
-        foreach ($options as $code => $label) {
-            $l = strtolower($label);
-            if ($v === $code || $v === str_replace('_', ' ', $code) || $v === $l || ($v !== '' && str_starts_with($l, $v.' '))) {
-                return $code;
-            }
-        }
-
-        return null;
-    }
-
-    /** A date as Y-m-d: 2019-05-31, 2019/05/31, 05/31/2019 (month first) or May 31, 2019, with or without a time. */
-    public static function date(string $value): ?string
-    {
-        $value = trim((string) preg_replace('/[ T]\d{1,2}:\d{2}(:\d{2})?(\.\d+)?$/', '', trim($value)));
-        foreach (['Y-m-d', 'Y/m/d', 'm/d/Y', 'm-d-Y', 'F j, Y', 'M j, Y', 'j F Y', 'j M Y'] as $format) {
-            $d = DateTimeImmutable::createFromFormat('!'.$format, $value);
-            $problems = DateTimeImmutable::getLastErrors();
-            if ($d !== false && ($problems === false || $problems['warning_count'] + $problems['error_count'] === 0)) {
-                return $d->format('Y-m-d');
-            }
-        }
-
-        return null;
     }
 
     /**

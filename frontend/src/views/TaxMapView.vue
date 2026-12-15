@@ -23,6 +23,7 @@ import BarangayOutlineCard from '@/components/map/BarangayOutlineCard.vue'
 import BuildingShapeCard from '@/components/map/BuildingShapeCard.vue'
 import { useBuildingLayer } from '@/composables/useBuildingLayer'
 import { usePhotoLayer } from '@/composables/usePhotoLayer'
+import { useBusinessLayer } from '@/composables/useBusinessLayer'
 import { useBuildingStore } from '@/stores/buildings'
 import PrintDialog from '@/components/map/PrintDialog.vue'
 import { CLASSIFICATIONS, DEFAULT_MAP_COLORS, DEFAULT_MAP_VIEW, NOT_CLASSIFIED, UNCLASSIFIED_COLOR, type ColorBy } from '@/data/reference'
@@ -47,7 +48,7 @@ const LAYERS: Array<{ key: LayerKey; name: string; swatch: string; later?: strin
   { key: 'sections', name: 'Tax map sections', swatch: '#1F5FAD' },
   { key: 'bldg', name: 'Buildings', swatch: '#8C6D46' },
   { key: 'photos', name: 'Photos', swatch: '#1F5FAD' },
-  { key: 'biz', name: 'Businesses', swatch: '#7B3FA0', later: 'Phase 3' },
+  { key: 'biz', name: 'Businesses', swatch: '#7B3FA0' },
 ]
 const visible = reactive<Record<LayerKey, boolean>>({ parcels: true, city: true, brgy: true, sections: false, roads: false, bldg: false, photos: false, biz: false })
 const parcelCount = computed(() => {
@@ -508,6 +509,7 @@ onMounted(() => {
   tools.attach(map)
   buildingLayer.attach(map)
   photoLayer.attach(map)
+  businessLayer.attach(map)
   if (store.focusId) zoomTo(store.focusId)
   openSectionFromRoute()
   openOutlineFromRoute()
@@ -723,6 +725,24 @@ function closeBuilding() {
   tools.stop()
 }
 
+// ---------------------------------------------------------------- businesses (plan Day 67)
+const businessLayer = useBusinessLayer({
+  isOn: () => visible.biz,
+  clickable: () => tools.tool.value === 'select',
+  onPick: (b) => {
+    if (b.parcel_id === null) return toast.show(`${b.name} is not on a parcel yet: link it from a parcel's Businesses tab`)
+    buildingStore.open(b.parcel_id, b.id, 'Businesses')
+    store.select(b.parcel_id)
+  },
+})
+watch(() => visible.biz, () => businessLayer.update())
+const businessCount = computed(() => {
+  if (!visible.biz) return ''
+  if (businessLayer.zoomedOut.value) return 'Zoom in'
+  const n = businessLayer.count.value
+  return businessLayer.truncated.value ? `${n.toLocaleString()}+` : n.toLocaleString()
+})
+
 // ---------------------------------------------------------------- photos (plan Day 60)
 const photoLayer = usePhotoLayer({
   isOn: () => visible.photos,
@@ -816,7 +836,7 @@ function onSaved() {
         <label v-for="l in LAYERS" :key="l.key" class="lyr" :class="{ later: l.later }">
           <input v-model="visible[l.key]" type="checkbox" :disabled="!!l.later" />
           <span class="sw" :style="{ background: l.swatch }" />{{ l.name }}
-          <em>{{ l.later ?? (l.key === 'parcels' ? parcelCount : l.key === 'bldg' ? buildingCount : l.key === 'photos' ? photoCount : '') }}</em>
+          <em>{{ l.later ?? (l.key === 'parcels' ? parcelCount : l.key === 'bldg' ? buildingCount : l.key === 'photos' ? photoCount : l.key === 'biz' ? businessCount : '') }}</em>
         </label>
       </div>
       <label class="lyr" :class="{ later: !sources.data.value?.roads }">

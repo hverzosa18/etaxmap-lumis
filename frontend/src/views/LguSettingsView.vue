@@ -8,6 +8,7 @@ import PinCodeSettings from '@/components/settings/PinCodeSettings.vue'
 import ProfileSettings from '@/components/settings/ProfileSettings.vue'
 import TaxRateSettings from '@/components/settings/TaxRateSettings.vue'
 import UserSettings from '@/components/settings/UserSettings.vue'
+import IntegrationSettings from '@/components/settings/IntegrationSettings.vue'
 import { useLgu } from '@/composables/useLgu'
 import { useSessionStore } from '@/stores/session'
 
@@ -23,6 +24,7 @@ const SECTIONS: Array<{ name: string; component: Component; permission?: string 
   { name: 'Tax rates', component: TaxRateSettings },
   { name: 'Users & roles', component: UserSettings, permission: 'users.manage' },
   { name: 'Barangays', component: BarangaySettings },
+  { name: 'Integrations', component: IntegrationSettings, permission: 'lgu.settings.manage' },
 ]
 const visible = computed(() => SECTIONS.filter((s) => !s.permission || session.can(s.permission)))
 const section = ref(SECTIONS[0]!.name)

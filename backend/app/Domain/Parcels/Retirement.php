@@ -3,6 +3,7 @@
 namespace App\Domain\Parcels;
 
 use App\Domain\Buildings\BuildingShapes;
+use App\Domain\Businesses\BusinessRecords;
 use App\Domain\Machinery\MachineryMoves;
 use App\Models\Parcel;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +35,8 @@ final class Retirement
         BuildingShapes::follow(array_map(fn (Parcel $p) => $p->id, $parents), array_map(fn (Parcel $c) => $c->id, $children));
         // So does their machinery: with its building, or to the first new parcel (plan Day 61).
         MachineryMoves::follow(array_map(fn (Parcel $p) => $p->id, $parents), array_map(fn (Parcel $c) => $c->id, $children));
+        // And businesses: to the new parcel they stand on (plan Day 66).
+        BusinessRecords::follow(array_map(fn (Parcel $p) => $p->id, $parents), array_map(fn (Parcel $c) => $c->id, $children));
         foreach ($parents as $parent) {
             $parent->retired_at = now();
             $parent->save();

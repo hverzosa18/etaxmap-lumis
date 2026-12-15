@@ -22,6 +22,7 @@ enum Permission: string
     case RetireParcels = 'parcels.retire';
     case EditBuildings = 'buildings.edit';
     case EditMachinery = 'machinery.edit';
+    case EditBusinesses = 'businesses.edit';
     case PrepareFaas = 'faas.prepare';
     case ApproveFaas = 'faas.approve';
     case ViewTaxStatus = 'tax.view';
@@ -55,6 +56,8 @@ enum Permission: string
             self::EditBuildings->value => [Role::Assessor, Role::Appraiser, Role::TaxMapper, Role::Encoder],
             // Machinery, one by one or from a spreadsheet (plan Days 61-64).
             self::EditMachinery->value => [Role::Assessor, Role::Appraiser, Role::TaxMapper, Role::Encoder],
+            // Businesses, by hand or from the BPLS (plan Days 66-69).
+            self::EditBusinesses->value => [Role::Assessor, Role::TaxMapper, Role::Encoder],
             self::PrepareFaas->value => [Role::Assessor, Role::Appraiser],
             self::ApproveFaas->value => [Role::Assessor],
             self::ViewTaxStatus->value => [Role::Assessor, Role::Treasurer],

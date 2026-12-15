@@ -5,6 +5,7 @@ use App\Http\Middleware\ResolveLgu;
 use App\Models\Barangay;
 use App\Models\BoundaryImport;
 use App\Models\Building;
+use App\Models\Business;
 use App\Models\Lgu;
 use App\Models\Machinery;
 use App\Models\MapScan;
@@ -151,6 +152,12 @@ function foreignRecord(string $parameter, Lgu $a): int|string|null
             ['lgu_id' => $a->id, 'parcel_id' => foreignParcel($a)->id, 'name' => 'Generator of A'],
             ['kind' => 'power', 'acquisition_cost' => 1000],
         )->id,
+        'business' => Business::withoutGlobalScopes()->firstOrCreate(
+            ['lgu_id' => $a->id, 'name' => 'Secret Store of A'],
+            ['kind' => 'retail', 'parcel_id' => foreignParcel($a)->id],
+        )->id,
+        // Another LGU's integration key: its number is found, and refused.
+        'key' => User::factory()->create(['lgu_id' => $a->id])->createToken('BPLS', ['bpls:sync'])->accessToken->id,
         // Tile coordinates of a scan's tile: not records, any number does.
         'z', 'x', 'y' => 18,
         default => null,

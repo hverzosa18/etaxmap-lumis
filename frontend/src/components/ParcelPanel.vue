@@ -10,6 +10,7 @@ import PlannedTab from '@/components/parcel/PlannedTab.vue'
 import BuildingsTab from '@/components/parcel/BuildingsTab.vue'
 import PhotoGallery from '@/components/parcel/PhotoGallery.vue'
 import MachineryTab from '@/components/parcel/MachineryTab.vue'
+import BusinessesTab from '@/components/parcel/BusinessesTab.vue'
 import RetireParcelForm from '@/components/parcel/RetireParcelForm.vue'
 import { CLASSIFICATIONS, NOT_CLASSIFIED } from '@/data/reference'
 import { errorMessage } from '@/lib/api'
@@ -38,14 +39,13 @@ const parcel = computed(() => (id.value === null ? null : (query.data.value ?? n
 
 const TABS = ['Info', 'Buildings', 'Machinery', 'Businesses', 'History', 'FAAS/TD', 'Documents'] as const
 type Tab = (typeof TABS)[number]
-const PLANNED: Record<Exclude<Tab, 'Info' | 'History' | 'Buildings' | 'Machinery'>, string> = {
-  Businesses: 'Businesses and the BPLS import arrive in Phase 3 (plan Days 66–68).',
+const PLANNED: Record<Exclude<Tab, 'Info' | 'History' | 'Buildings' | 'Machinery' | 'Businesses'>, string> = {
   'FAAS/TD': 'FAAS and Tax Declarations arrive in Phase 5, computed from your approved SMV schedule.',
   Documents: 'Document uploads arrive in Phase 3 (plan Day 71).',
 }
 const buildingStore = useBuildingStore()
 // A building clicked on the map opens its parcel on the Buildings tab.
-const firstTab = (): Tab => (id.value !== null && buildingStore.openTabFor === id.value ? 'Buildings' : 'Info')
+const firstTab = (): Tab => (id.value !== null && buildingStore.openTabFor === id.value ? buildingStore.openTab : 'Info')
 const tab = ref<Tab>(firstTab())
 const editing = ref(false)
 const retiring = ref(false)
@@ -53,7 +53,7 @@ watch(
   () => buildingStore.opened,
   () => {
     if (buildingStore.openTabFor !== id.value || editing.value || retiring.value) return
-    tab.value = 'Buildings'
+    tab.value = buildingStore.openTab
   },
 )
 watch(id, () => {
@@ -177,6 +177,7 @@ async function restore() {
           <ParcelHistory v-else-if="tab === 'History'" :parcel-id="parcel.id" />
           <BuildingsTab v-else-if="tab === 'Buildings'" :parcel-id="parcel.id" :retired="retired" />
           <MachineryTab v-else-if="tab === 'Machinery'" :parcel-id="parcel.id" :retired="retired" />
+          <BusinessesTab v-else-if="tab === 'Businesses'" :parcel-id="parcel.id" :retired="retired" />
           <PlannedTab v-else :title="tab" :when="PLANNED[tab]" />
         </div>
 

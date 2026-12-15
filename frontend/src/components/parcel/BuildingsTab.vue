@@ -48,7 +48,7 @@ watch(
 watch(
   () => store.highlightId,
   (id) => {
-    if (id && buildings.value.some((b) => b.id === id && b.photos > 0)) photosOf.value = id
+    if (id && store.openTab === 'Buildings' && buildings.value.some((b) => b.id === id && b.photos > 0)) photosOf.value = id
   },
 )
 
@@ -80,7 +80,7 @@ const list = ref<HTMLElement | null>(null)
 watch(
   [() => store.highlightId, buildings],
   async ([id]) => {
-    if (!id) return
+    if (!id || store.openTab !== 'Buildings') return
     await nextTick()
     list.value?.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' })
   },
@@ -99,7 +99,7 @@ watch(
       </div>
       <p v-else class="mute small empty">No buildings recorded on this parcel yet.</p>
 
-      <article v-for="b in buildings" :key="b.id" :data-id="b.id" class="bldg" :class="{ hl: b.id === store.highlightId }">
+      <article v-for="b in buildings" :key="b.id" :data-id="b.id" class="bldg" :class="{ hl: b.id === store.highlightId && store.openTab === 'Buildings' }">
         <header>
           <i class="sw" :style="{ background: kindColor(b.kind) }" />
           <b>{{ b.label ?? label('kinds', b.kind) }}</b>

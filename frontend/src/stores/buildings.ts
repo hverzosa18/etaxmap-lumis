@@ -16,10 +16,14 @@ export const useBuildingStore = defineStore('buildings', () => {
   /** Counts map clicks on buildings, so a second click on the same parcel still opens the tab. */
   const opened = ref(0)
 
-  /** A building clicked on the map: its parcel's panel shows the Buildings tab, with it marked. */
-  function open(parcelId: number, buildingId: number) {
+  /** Which tab a map click opens: a building's or a business's. */
+  const openTab = ref<'Buildings' | 'Businesses'>('Buildings')
+
+  /** A building or business clicked on the map: its parcel's panel shows its tab, with it marked. */
+  function open(parcelId: number, id: number, tab: 'Buildings' | 'Businesses' = 'Buildings') {
     openTabFor.value = parcelId
-    highlightId.value = buildingId
+    highlightId.value = id
+    openTab.value = tab
     opened.value++
   }
 
@@ -30,5 +34,5 @@ export const useBuildingStore = defineStore('buildings', () => {
     shapeEdit.value = { building, kind }
   }
 
-  return { shapeEdit, openTabFor, highlightId, opened, open, drawShape, photoAt }
+  return { shapeEdit, openTabFor, highlightId, openTab, opened, open, drawShape, photoAt }
 })

@@ -115,6 +115,10 @@ For a small correction, a System Admin can edit an outline instead of uploading 
 
 The barangay's traced sections are redrawn to fit the new outline; sections drawn by hand are not changed. The outline it replaces is kept under **Earlier outlines**, where you can show it on the map or bring it back. Every change is in the audit log with its reason.
 
+### Integrations
+
+A System Admin can let the LGU's BPLS send its businesses to eTaxMap itself, instead of someone importing a file. In **LGU Settings → Integrations**, name a key (e.g. *City BPLS server*), choose when it expires, and **Make a key**. Copy the key at once: it is shown only then. Give it, with the integration guide (*docs/integrations/bpls.md*), to whoever runs the BPLS. The key can send businesses and do nothing else in eTaxMap. The list shows when each key was last used; **Revoke** stops one at once. A key also stops if the System Admin who made it is removed.
+
 ### Managing users
 
 - **Add user:** enter the person's name, a username (lower-case letters, numbers, dots or dashes), email and role. eTaxMap suggests a strong initial password; it is shown **once** after saving. Give it to the person privately.
@@ -163,7 +167,7 @@ Tick or untick a layer to show or hide it.
 - **Tax map sections** shows the index map divisions inside each barangay, labelled S01, S02… when you zoom in. Outlines traced from parcels are dotted (provisional); outlines drawn by hand are dashed.
 - **Buildings** shows building footprints and points, coloured by type (residential brown, commercial orange, and so on), from street level (zoom 16 or closer); further out it says *Zoom in*. Point at a building to see its name and floors; click it to open its parcel on the **Buildings** tab.
 - **Photos** shows a blue dot where each photo with a GPS position was taken, from zoom 16. Point at a dot to see the photo; click it to open the parcel or building it belongs to.
-- **Businesses** come in a later phase.
+- **Businesses** shows a dot per business, coloured by category, from zoom 16. A dot sits at the business's GPS position from the BPLS, or else in the middle of its building or parcel. Paler, dashed dots have an expired permit; closed businesses are not shown. Click a dot to open its parcel on the **Businesses** tab.
 
 **Base map:** choose **Street** (OpenStreetMap), **Satellite** or **None**. Satellite is available once the imagery provider is configured; until then the button is greyed out.
 
@@ -187,7 +191,8 @@ Select a parcel on the map to open its details on the right:
 | **Buildings** | The buildings on the parcel, with their photos (see *Buildings and photos* below) |
 | **History** | Every change to the parcel, newest first: who made it, when, and each field's old and new value (owners and barangays by name). **Show older changes** goes further back. Changes to tax status appear only for Assessors and the Treasurer. |
 | **Machinery** | The parcel's machinery and each machine's depreciated value (see *Machinery* below) |
-| **Businesses, Documents** | What is on the parcel (**Coming** in Phase 3) |
+| **Businesses** | The businesses operating on the parcel (see *Businesses* below) |
+| **Documents** | Documents about the parcel (**Coming** in Phase 3) |
 | **FAAS/TD** | Valuation and Tax Declaration (**Coming**, computed from your approved SMV schedule) |
 
 The mapped area is computed by the system from the parcel's shape. When it differs from the titled area by more than your LGU's tolerance (10% unless your System Admin changes it under **LGU Settings → Tax rates**), the parcel shows **Check area** and the Info tab explains the difference.
@@ -232,6 +237,18 @@ The **Machinery** tab lists the parcel's machines with each one's depreciated va
 **Add machine** asks for its name, type and acquisition cost; everything else is optional. Choose **In building** for a machine inside one of the parcel's buildings. Add when it was **acquired** and **first operated**: depreciation counts whole years of use from the date first operated (or acquired, if never operated).
 
 **How the value is worked out.** The original cost is the acquisition cost plus freight, installation and other costs such as insurance and duties. Each year of use takes off 5% of it, until 20% is left, where it stays while the machine is in use: the limits of the Local Government Code (RA 7160, sec. 225). Your System Admin can set a slower rate or a higher minimum under **LGU Settings → Tax rates**, never beyond those limits. When a parcel is split or merged, machinery in a building moves with the building and the rest goes to the first new parcel. A draft parcel with machinery cannot be deleted until it is removed.
+
+### Businesses
+
+The **Businesses** tab lists the businesses on the parcel: name, line of business, owner, TIN, address, BPLS ID, permit, employees, capital, gross sales, and where the record came from. Select one for its details. Encoders, Tax Mappers and Assessors can change them; everyone else can see them.
+
+Most businesses come from your business permit office's system (the **BPLS**), by a file import (**Parcels → Import businesses**) or by the BPLS sending them itself (see *Integrations* in section 4). Each is placed on its parcel by its PIN, or else by its GPS position. The rest are kept without a parcel:
+
+- **Link from the BPLS** on a parcel's Businesses tab lists businesses not on any parcel yet (the number beside it). Search by name, owner, address or BPLS ID and choose **On this parcel**. A business linked by hand stays there on later imports, unless the BPLS sends a PIN or position for it.
+- **Not on this parcel** takes a business off a parcel it was wrongly matched to.
+- **Add business** records one by hand, such as one the BPLS does not have yet.
+
+Correct BPLS businesses in the BPLS too: the next import or sync brings its values back. **Remove** deletes a business here only; one still in the BPLS comes back with the next import. When a parcel is split or merged, its businesses move to the new parcel they stand on.
 
 ### Printing the map
 
@@ -280,6 +297,14 @@ The parcel registry as a table: PIN, barangay, lot and block, declared owner, cl
 - Select a row (or press Enter on it) to open that parcel on the Tax Map.
 - **Export** saves the parcels matching your filters as a file (see below).
 - **Import machinery** (Encoders, Tax Mappers, Appraisers and Assessors) adds many machines at once (see below).
+- **Import businesses** (Encoders, Tax Mappers and Assessors) brings in an export of your BPLS (see below).
+
+### Importing businesses from the BPLS
+
+1. Ask your business permit office for an export of its businesses as CSV or Excel, or choose **Import businesses → Download the template** to see the columns read.
+2. Each row needs the **business ID** the BPLS gives the business (its permanent account number, not the yearly permit number) and the **business name**. Optional: owner, TIN, line of business, category, address, permit number and year, status, employees, capital, gross sales, date registered, remarks, **PIN**, and **latitude and longitude**. Common BPLS column names (e.g. *Business Account No*, *Trade Name*, *Nature of Business*, *Gross Receipts*) are recognised. Status *Renewed*, *New* and *Issued* count as active; *Retired* and *Cancelled* as closed.
+3. Choose the file. Every row is checked, and the screen shows how many businesses are new, updated and unchanged, how many were placed on a parcel, and which ones no parcel was found for.
+4. Fix any rows listed in the file and choose it again, then **Import**. All rows are saved, or none. Import the BPLS's latest export whenever you like: businesses already on record are updated, not added twice.
 
 ### Importing machinery
 

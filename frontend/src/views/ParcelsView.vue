@@ -4,6 +4,7 @@ import { useInfiniteQuery } from '@tanstack/vue-query'
 import { useRoute, useRouter } from 'vue-router'
 import ExportDialog from '@/components/ExportDialog.vue'
 import MachineryImportDialog from '@/components/MachineryImportDialog.vue'
+import BusinessImportDialog from '@/components/BusinessImportDialog.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { CLASSIFICATIONS, NOT_CLASSIFIED } from '@/data/reference'
 import { errorMessage } from '@/lib/api'
@@ -53,6 +54,7 @@ const m2 = (v: number | null) => (v === null ? '—' : `${v.toLocaleString(undef
 // Export (plan Day 46) uses the list's filters, typed search included.
 const exporting = ref(false)
 const importingMachinery = ref(false)
+const importingBusinesses = ref(false)
 const exportSummary = computed(() =>
   filtered.value ? `The ${rows.value.length.toLocaleString()}${query.hasNextPage.value ? '+' : ''} parcels matching the current search and filters.` : 'All parcels of your LGU (retired ones left out).',
 )
@@ -71,6 +73,7 @@ function open(id: number) {
         <div class="mute small">Parcel registry · select a row to open it on the map</div>
       </div>
       <div class="tacts">
+        <button v-if="session.can('businesses.edit')" class="btn" @click="importingBusinesses = true">Import businesses</button>
         <button v-if="session.can('machinery.edit')" class="btn" @click="importingMachinery = true">Import machinery</button>
         <button class="btn" :disabled="!rows.length" @click="exporting = true">Export</button>
       </div>
@@ -140,6 +143,7 @@ function open(id: number) {
     </div>
     <ExportDialog v-model:open="exporting" :filters="{ ...filters }" :summary="exportSummary" />
     <MachineryImportDialog v-model:open="importingMachinery" />
+    <BusinessImportDialog v-model:open="importingBusinesses" />
   </div>
 </template>
 

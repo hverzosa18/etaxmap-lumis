@@ -4,8 +4,12 @@ use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\BarangayBoundaryController;
 use App\Http\Controllers\BarangayController;
 use App\Http\Controllers\BoundaryImportController;
+use App\Http\Controllers\BplsSyncController;
 use App\Http\Controllers\BuildingController;
+use App\Http\Controllers\BusinessController;
+use App\Http\Controllers\BusinessImportController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\Lgu\IntegrationKeyController;
 use App\Http\Controllers\Lgu\LguController;
 use App\Http\Controllers\Lgu\UserController;
 use App\Http\Controllers\MachineryController;
@@ -27,6 +31,7 @@ use App\Http\Controllers\PhotoController;
 use App\Http\Controllers\PinController;
 use App\Http\Controllers\SectionController;
 use App\Http\Middleware\ResolveLgu;
+use App\Http\Middleware\RestrictIntegrationKeys;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', HealthController::class)->name('health');
@@ -36,14 +41,14 @@ Route::prefix('auth')->name('auth.')->group(function () {
     // Field app (PWA): API tokens instead of the session cookie.
     Route::post('/tokens', [AuthController::class, 'issueToken'])->name('tokens.store');
 
-    Route::middleware(['auth:sanctum', ResolveLgu::class])->group(function () {
+    Route::middleware(['auth:sanctum', ResolveLgu::class, RestrictIntegrationKeys::class])->group(function () {
         Route::get('/me', [AuthController::class, 'me'])->name('me');
         Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
         Route::delete('/tokens/current', [AuthController::class, 'revokeToken'])->name('tokens.destroy');
     });
 });
 
-Route::middleware(['auth:sanctum', ResolveLgu::class])->group(function () {
+Route::middleware(['auth:sanctum', ResolveLgu::class, RestrictIntegrationKeys::class])->group(function () {
     Route::get('/barangays', [BarangayController::class, 'index'])->name('barangays.index');
     Route::post('/barangays', [BarangayController::class, 'store'])->name('barangays.store');
     Route::get('/barangays/{barangay}', [BarangayController::class, 'show'])->whereNumber('barangay')->name('barangays.show');
@@ -91,6 +96,22 @@ Route::middleware(['auth:sanctum', ResolveLgu::class])->group(function () {
     Route::get('/buildings/{building}', [BuildingController::class, 'show'])->whereNumber('building')->name('buildings.show');
     Route::patch('/buildings/{building}', [BuildingController::class, 'update'])->whereNumber('building')->name('buildings.update');
     Route::delete('/buildings/{building}', [BuildingController::class, 'destroy'])->whereNumber('building')->name('buildings.destroy');
+    // Businesses (plan Days 66-68).
+    Route::get('/businesses', [BusinessController::class, 'search'])->name('businesses.search');
+    Route::get('/businesses/map', [BusinessController::class, 'map'])->name('businesses.map');
+    Route::get('/businesses/options', [BusinessController::class, 'options'])->name('businesses.options');
+    Route::post('/businesses/import', BusinessImportController::class)->name('businesses.import');
+    Route::get('/parcels/{parcel}/businesses', [BusinessController::class, 'index'])->whereNumber('parcel')->name('parcels.businesses.index');
+    Route::post('/parcels/{parcel}/businesses', [BusinessController::class, 'store'])->whereNumber('parcel')->name('parcels.businesses.store');
+    Route::get('/businesses/{business}', [BusinessController::class, 'show'])->whereNumber('business')->name('businesses.show');
+    Route::patch('/businesses/{business}', [BusinessController::class, 'update'])->whereNumber('business')->name('businesses.update');
+    Route::delete('/businesses/{business}', [BusinessController::class, 'destroy'])->whereNumber('business')->name('businesses.destroy');
+    // The BPLS integration contract (plan Day 69; docs/integrations/bpls.md).
+    Route::post('/integrations/bpls/businesses', BplsSyncController::class)->middleware('throttle:60,1')->name('integrations.bpls.businesses');
+    Route::get('/lgu/integration-keys', [IntegrationKeyController::class, 'index'])->name('lgu.integration-keys.index');
+    Route::post('/lgu/integration-keys', [IntegrationKeyController::class, 'store'])->name('lgu.integration-keys.store');
+    Route::delete('/lgu/integration-keys/{key}', [IntegrationKeyController::class, 'destroy'])->whereNumber('key')->name('lgu.integration-keys.destroy');
+
     // Machinery (plan Days 61-64).
     Route::get('/machinery/options', [MachineryController::class, 'options'])->name('machinery.options');
     Route::post('/machinery/import', MachineryImportController::class)->name('machinery.import');
