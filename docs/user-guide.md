@@ -87,7 +87,7 @@ Do this once, before anyone imports or draws parcels. Open **LGU Settings** from
 | **PIN codes** | The fixed parts of each PIN: codes the whole LGU shares (for example the city code) and each barangay's own codes (barangay, and district if your format has one). The PIN generator joins them with the section and the next parcel number, so a barangay missing a code cannot get new PINs. In San Juan the second segment is labelled *municipality* but holds the district (01 or 02); you can rename it in **PIN format**. |
 | **Classification codes** | Your property classes: a short code (R, C, I, A, S…), the name, and the colour used on the map. Codes must be unique. |
 | **Map colours** | The colours of each assessment status and tax status on the Tax Map (the class colours are set with the classification codes). **Use default colours** brings back the originals. |
-| **Tax rates** | Basic RPT (up to 2%) and SEF (up to 1%) rates, the active SMV ordinance and its effective year, machinery depreciation and minimum residual value |
+| **Tax rates** | Basic RPT (up to 2%) and SEF (up to 1%) rates, the active SMV ordinance and its effective year, machinery depreciation (at most 5% a year) and minimum residual value (at least 20%); left blank, the Local Government Code's 5% and 20% apply |
 | **Users & roles** | Add staff, give each a role, reset passwords and deactivate people who leave (see below) |
 | **Barangays** | Your barangays and whether each has a boundary on the map: **Uploaded** (official file), **Traced (provisional)** (drawn from your parcels until the official file is uploaded) or **Not uploaded**. Upload boundaries here (see below). |
 
@@ -186,7 +186,8 @@ Select a parcel on the map to open its details on the right:
 | **Info** | Barangay, section, lot and block, survey and title numbers, declared owner, classification, titled area, mapped area and how far they differ, remarks, version and when it last changed, and the parcel's photos |
 | **Buildings** | The buildings on the parcel, with their photos (see *Buildings and photos* below) |
 | **History** | Every change to the parcel, newest first: who made it, when, and each field's old and new value (owners and barangays by name). **Show older changes** goes further back. Changes to tax status appear only for Assessors and the Treasurer. |
-| **Machinery, Businesses, Documents** | What is on the parcel (**Coming** in Phase 3) |
+| **Machinery** | The parcel's machinery and each machine's depreciated value (see *Machinery* below) |
+| **Businesses, Documents** | What is on the parcel (**Coming** in Phase 3) |
 | **FAAS/TD** | Valuation and Tax Declaration (**Coming**, computed from your approved SMV schedule) |
 
 The mapped area is computed by the system from the parcel's shape. When it differs from the titled area by more than your LGU's tolerance (10% unless your System Admin changes it under **LGU Settings → Tax rates**), the parcel shows **Check area** and the Info tab explains the difference.
@@ -223,6 +224,14 @@ The **Buildings** tab lists the parcel's buildings: name and type, floors, floor
 **Edit** changes the details; **Remove** deletes the building and its photos. When a parcel is split or merged, its buildings move to the new parcel each one stands on. A draft parcel with buildings cannot be deleted until they are removed.
 
 **Photos.** **Photos** under a building, or **Parcel photos** on the Info tab, shows the thumbnails. **Add photos** takes several JPEG, PNG or WebP photos at once, up to 20 MB each and 50 per building or parcel. Each is turned upright, scaled down to at most 2560 pixels, and given a thumbnail; it shows *Processing…* for a few seconds. When the camera recorded when and where it was taken, the photo keeps that time and position (photos with a GPS position have a small blue dot), and **Show where taken** flies the map there. The stored copy has no camera data of its own. Select a thumbnail to see it larger, add a caption, step through with the arrow keys, or **Remove** it. Retired parcels and their buildings take no new photos.
+
+### Machinery
+
+The **Machinery** tab lists the parcel's machines with each one's depreciated value, and their total. Select a machine to see its details and how its value is worked out, year by year. Encoders, Tax Mappers, Appraisers and Assessors can add and change machinery; everyone else can see it.
+
+**Add machine** asks for its name, type and acquisition cost; everything else is optional. Choose **In building** for a machine inside one of the parcel's buildings. Add when it was **acquired** and **first operated**: depreciation counts whole years of use from the date first operated (or acquired, if never operated).
+
+**How the value is worked out.** The original cost is the acquisition cost plus freight, installation and other costs such as insurance and duties. Each year of use takes off 5% of it, until 20% is left, where it stays while the machine is in use: the limits of the Local Government Code (RA 7160, sec. 225). Your System Admin can set a slower rate or a higher minimum under **LGU Settings → Tax rates**, never beyond those limits. When a parcel is split or merged, machinery in a building moves with the building and the rest goes to the first new parcel. A draft parcel with machinery cannot be deleted until it is removed.
 
 ### Printing the map
 
@@ -270,6 +279,14 @@ The parcel registry as a table: PIN, barangay, lot and block, declared owner, cl
 - The first 50 parcels are shown; **Show 50 more** loads the next ones.
 - Select a row (or press Enter on it) to open that parcel on the Tax Map.
 - **Export** saves the parcels matching your filters as a file (see below).
+- **Import machinery** (Encoders, Tax Mappers, Appraisers and Assessors) adds many machines at once (see below).
+
+### Importing machinery
+
+1. Choose **Import machinery**, then **Download the template**: a CSV with the columns the import reads and one example row. Fill it in with a spreadsheet program, one machine per row, or use your own file with the same column names. Excel (.xlsx) and OpenDocument (.ods) files work too; only their first sheet is read.
+2. Each row needs the parcel's **PIN**, a **name** and the **acquisition cost**. **Building** is the name of a building already on that parcel. **Type**, **Condition** and **Status** take the words shown in the forms (e.g. *Power*, *Good*, *In use*); a blank type is *Other*. Costs may have commas and ₱. Write dates as 2019-05-31 or 05/31/2019.
+3. Choose the file. Every row is checked: a PIN not found, a cost that is not a number, a date that cannot be read, a building not on that parcel. Fix the rows listed in the file and choose it again. Columns the import does not know are named, and left out.
+4. When all rows are right, choose **Import**. All rows are saved together, or none are. Up to 5,000 rows at a time.
 
 ### Exporting parcels
 

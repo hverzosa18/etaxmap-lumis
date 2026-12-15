@@ -8,6 +8,8 @@ use App\Http\Controllers\BuildingController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\Lgu\LguController;
 use App\Http\Controllers\Lgu\UserController;
+use App\Http\Controllers\MachineryController;
+use App\Http\Controllers\MachineryImportController;
 use App\Http\Controllers\MapPrintController;
 use App\Http\Controllers\MapScanController;
 use App\Http\Controllers\MapSourceController;
@@ -89,6 +91,14 @@ Route::middleware(['auth:sanctum', ResolveLgu::class])->group(function () {
     Route::get('/buildings/{building}', [BuildingController::class, 'show'])->whereNumber('building')->name('buildings.show');
     Route::patch('/buildings/{building}', [BuildingController::class, 'update'])->whereNumber('building')->name('buildings.update');
     Route::delete('/buildings/{building}', [BuildingController::class, 'destroy'])->whereNumber('building')->name('buildings.destroy');
+    // Machinery (plan Days 61-64).
+    Route::get('/machinery/options', [MachineryController::class, 'options'])->name('machinery.options');
+    Route::post('/machinery/import', MachineryImportController::class)->name('machinery.import');
+    Route::get('/parcels/{parcel}/machinery', [MachineryController::class, 'index'])->whereNumber('parcel')->name('parcels.machinery.index');
+    Route::post('/parcels/{parcel}/machinery', [MachineryController::class, 'store'])->whereNumber('parcel')->name('parcels.machinery.store');
+    Route::get('/machinery/{machinery}', [MachineryController::class, 'show'])->whereNumber('machinery')->name('machinery.show');
+    Route::patch('/machinery/{machinery}', [MachineryController::class, 'update'])->whereNumber('machinery')->name('machinery.update');
+    Route::delete('/machinery/{machinery}', [MachineryController::class, 'destroy'])->whereNumber('machinery')->name('machinery.destroy');
     // Photos of buildings and parcels (plan Days 59-60).
     Route::get('/photos/map', [PhotoController::class, 'map'])->name('photos.map');
     Route::get('/buildings/{building}/photos', [PhotoController::class, 'buildingIndex'])->whereNumber('building')->name('buildings.photos.index');

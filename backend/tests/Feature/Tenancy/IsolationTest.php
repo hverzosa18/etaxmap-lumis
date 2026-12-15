@@ -6,6 +6,7 @@ use App\Models\Barangay;
 use App\Models\BoundaryImport;
 use App\Models\Building;
 use App\Models\Lgu;
+use App\Models\Machinery;
 use App\Models\MapScan;
 use App\Models\Owner;
 use App\Models\Parcel;
@@ -145,6 +146,10 @@ function foreignRecord(string $parameter, Lgu $a): int|string|null
         'photo' => Photo::withoutGlobalScopes()->firstOrCreate(
             ['lgu_id' => $a->id, 'photoable_type' => 'parcel', 'photoable_id' => foreignParcel($a)->id],
             ['path' => 'lgus/test/photos/a.jpg', 'original_name' => 'a.jpg', 'mime' => 'image/jpeg', 'size' => 1, 'status' => 'ready'],
+        )->id,
+        'machinery' => Machinery::withoutGlobalScopes()->firstOrCreate(
+            ['lgu_id' => $a->id, 'parcel_id' => foreignParcel($a)->id, 'name' => 'Generator of A'],
+            ['kind' => 'power', 'acquisition_cost' => 1000],
         )->id,
         // Tile coordinates of a scan's tile: not records, any number does.
         'z', 'x', 'y' => 18,

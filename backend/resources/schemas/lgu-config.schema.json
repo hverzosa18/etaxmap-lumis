@@ -72,8 +72,8 @@
       "additionalProperties": false,
       "required": ["depreciation_percent_per_year", "minimum_residual_percent"],
       "properties": {
-        "depreciation_percent_per_year": { "type": ["number", "null"], "minimum": 0, "maximum": 100, "multipleOf": 0.01 },
-        "minimum_residual_percent": { "type": ["number", "null"], "minimum": 0, "maximum": 100, "multipleOf": 0.01 }
+        "depreciation_percent_per_year": { "description": "At most 5% a year (RA 7160 sec. 225). Null uses 5%.", "type": ["number", "null"], "minimum": 0, "maximum": 5, "multipleOf": 0.01 },
+        "minimum_residual_percent": { "description": "At least 20% of the original cost (RA 7160 sec. 225). Null uses 20%.", "type": ["number", "null"], "minimum": 20, "maximum": 100, "multipleOf": 0.01 }
       }
     },
     "active_smv": {

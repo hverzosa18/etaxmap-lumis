@@ -6,6 +6,7 @@ use App\Domain\Lgus\LguConfig;
 use App\Domain\Parcels\ParcelListQuery;
 use App\Http\Requests\SaveParcelRequest;
 use App\Http\Resources\ParcelResource;
+use App\Models\Machinery;
 use App\Models\Parcel;
 use App\Models\Photo;
 use App\Models\User;
@@ -96,6 +97,8 @@ class ParcelController extends Controller
         Gate::authorize('delete', $parcel);
         $buildings = $parcel->buildings()->count();
         abort_if($buildings > 0, 422, "This parcel has {$buildings} ".($buildings === 1 ? 'building' : 'buildings').'. Remove them first.');
+        $machines = Machinery::where('parcel_id', $parcel->id)->count();
+        abort_if($machines > 0, 422, "This parcel has {$machines} ".($machines === 1 ? 'machine' : 'machines').'. Remove them first.');
         PhotoController::remove(Photo::where('photoable_type', 'parcel')->where('photoable_id', $parcel->id)->get()->all());
         $parcel->delete();
 

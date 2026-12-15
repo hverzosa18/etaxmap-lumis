@@ -106,6 +106,12 @@ class Parcel extends Model implements Auditable
         return $this->belongsTo(User::class, 'retired_by');
     }
 
+    /** @return HasMany<Machinery, $this> */
+    public function machinery(): HasMany
+    {
+        return $this->hasMany(Machinery::class);
+    }
+
     /** @return HasMany<Building, $this> */
     public function buildings(): HasMany
     {

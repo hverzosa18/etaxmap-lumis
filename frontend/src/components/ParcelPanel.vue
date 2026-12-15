@@ -9,6 +9,7 @@ import ParcelHistory from '@/components/parcel/ParcelHistory.vue'
 import PlannedTab from '@/components/parcel/PlannedTab.vue'
 import BuildingsTab from '@/components/parcel/BuildingsTab.vue'
 import PhotoGallery from '@/components/parcel/PhotoGallery.vue'
+import MachineryTab from '@/components/parcel/MachineryTab.vue'
 import RetireParcelForm from '@/components/parcel/RetireParcelForm.vue'
 import { CLASSIFICATIONS, NOT_CLASSIFIED } from '@/data/reference'
 import { errorMessage } from '@/lib/api'
@@ -37,8 +38,7 @@ const parcel = computed(() => (id.value === null ? null : (query.data.value ?? n
 
 const TABS = ['Info', 'Buildings', 'Machinery', 'Businesses', 'History', 'FAAS/TD', 'Documents'] as const
 type Tab = (typeof TABS)[number]
-const PLANNED: Record<Exclude<Tab, 'Info' | 'History' | 'Buildings'>, string> = {
-  Machinery: 'Machinery arrives in Phase 3 (plan Days 61–63).',
+const PLANNED: Record<Exclude<Tab, 'Info' | 'History' | 'Buildings' | 'Machinery'>, string> = {
   Businesses: 'Businesses and the BPLS import arrive in Phase 3 (plan Days 66–68).',
   'FAAS/TD': 'FAAS and Tax Declarations arrive in Phase 5, computed from your approved SMV schedule.',
   Documents: 'Document uploads arrive in Phase 3 (plan Day 71).',
@@ -176,6 +176,7 @@ async function restore() {
           </template>
           <ParcelHistory v-else-if="tab === 'History'" :parcel-id="parcel.id" />
           <BuildingsTab v-else-if="tab === 'Buildings'" :parcel-id="parcel.id" :retired="retired" />
+          <MachineryTab v-else-if="tab === 'Machinery'" :parcel-id="parcel.id" :retired="retired" />
           <PlannedTab v-else :title="tab" :when="PLANNED[tab]" />
         </div>
 

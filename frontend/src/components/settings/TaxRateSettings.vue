@@ -66,8 +66,8 @@ async function save() {
     <label class="f">Special Education Fund (%)<input v-model="draft.sef" inputmode="decimal" placeholder="e.g. 1.00" /></label>
     <label class="f">Active SMV ordinance no.<input v-model="draft.ordinance" placeholder="e.g. Ord. No. 12, s. 2024" maxlength="60" /></label>
     <label class="f">SMV effective year<input v-model="draft.year" inputmode="numeric" placeholder="e.g. 2025" maxlength="4" /></label>
-    <label class="f">Machinery depreciation per year (%)<input v-model="draft.dep" inputmode="decimal" /></label>
-    <label class="f">Minimum residual value (%)<input v-model="draft.residual" inputmode="decimal" /></label>
+    <label class="f">Machinery depreciation per year (%, at most 5)<input v-model="draft.dep" inputmode="decimal" placeholder="5" /></label>
+    <label class="f">Minimum residual value (%, at least 20)<input v-model="draft.residual" inputmode="decimal" placeholder="20" /></label>
     <label class="f">Mapped vs titled area tolerance (%)<input v-model="draft.tolerance" inputmode="decimal" placeholder="10" /></label>
   </div>
   <div class="note rates"><span>ⓘ</span><span>Basic RPT is capped at 1% for provinces and 2% for cities and Metro Manila municipalities (RA 7160, Sec. 233); SEF at 1% (Sec. 235).</span></div>

@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useInfiniteQuery } from '@tanstack/vue-query'
 import { useRoute, useRouter } from 'vue-router'
 import ExportDialog from '@/components/ExportDialog.vue'
+import MachineryImportDialog from '@/components/MachineryImportDialog.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { CLASSIFICATIONS, NOT_CLASSIFIED } from '@/data/reference'
 import { errorMessage } from '@/lib/api'
@@ -51,6 +52,7 @@ const m2 = (v: number | null) => (v === null ? '—' : `${v.toLocaleString(undef
 
 // Export (plan Day 46) uses the list's filters, typed search included.
 const exporting = ref(false)
+const importingMachinery = ref(false)
 const exportSummary = computed(() =>
   filtered.value ? `The ${rows.value.length.toLocaleString()}${query.hasNextPage.value ? '+' : ''} parcels matching the current search and filters.` : 'All parcels of your LGU (retired ones left out).',
 )
@@ -68,7 +70,10 @@ function open(id: number) {
         <h1>Parcels</h1>
         <div class="mute small">Parcel registry · select a row to open it on the map</div>
       </div>
-      <button class="btn" :disabled="!rows.length" @click="exporting = true">Export</button>
+      <div class="tacts">
+        <button v-if="session.can('machinery.edit')" class="btn" @click="importingMachinery = true">Import machinery</button>
+        <button class="btn" :disabled="!rows.length" @click="exporting = true">Export</button>
+      </div>
     </div>
     <div class="card">
       <div class="chead">
@@ -134,10 +139,12 @@ function open(id: number) {
       </div>
     </div>
     <ExportDialog v-model:open="exporting" :filters="{ ...filters }" :summary="exportSummary" />
+    <MachineryImportDialog v-model:open="importingMachinery" />
   </div>
 </template>
 
 <style scoped>
+.tacts { display: flex; gap: 8px; }
 .filters { display: flex; gap: 10px; flex-wrap: wrap; padding: 0 18px 16px; }
 .filters input,
 .filters select { height: 40px; border: 1px solid var(--line); border-radius: 6px; padding: 0 12px; background: var(--card); font-size: 16px; }
