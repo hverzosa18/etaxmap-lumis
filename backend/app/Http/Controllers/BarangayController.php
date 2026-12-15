@@ -102,8 +102,20 @@ class BarangayController extends Controller
     /** @return Builder<Barangay> */
     private function query(): Builder
     {
+        // Inventory counts of active parcels (plan Day 73), in one pass over each table.
         return Barangay::query()->select('id', 'lgu_id', 'name', 'psgc_code', 'correspondence_code', 'boundary_source', 'pin_codes')
-            ->selectRaw('boundary is not null as has_boundary');
+            ->selectRaw('boundary is not null as has_boundary')
+            ->selectRaw('coalesce(pc.parcels, 0) as parcels, coalesce(pc.without_pin, 0) as parcels_without_pin, coalesce(pc.without_geometry, 0) as parcels_without_geometry')
+            ->selectRaw('coalesce(bc.buildings, 0) as buildings, coalesce(zc.businesses, 0) as businesses')
+            ->leftJoinSub(
+                'select barangay_id, count(*) as parcels, count(*) filter (where pin is null) as without_pin, count(*) filter (where geom is null) as without_geometry
+                 from parcels where retired_at is null group by barangay_id', 'pc', 'pc.barangay_id', '=', 'barangays.id')
+            ->leftJoinSub(
+                'select p.barangay_id, count(*) as buildings from buildings b join parcels p on p.id = b.parcel_id
+                 where p.retired_at is null group by p.barangay_id', 'bc', 'bc.barangay_id', '=', 'barangays.id')
+            ->leftJoinSub(
+                "select p.barangay_id, count(*) as businesses from businesses z join parcels p on p.id = z.parcel_id
+                 where p.retired_at is null and z.permit_status <> 'closed' group by p.barangay_id", 'zc', 'zc.barangay_id', '=', 'barangays.id');
     }
 
     /** @return array<string, mixed> */

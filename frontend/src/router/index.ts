@@ -42,6 +42,12 @@ const router = createRouter({
       meta: { title: 'Parcels', nav: true, permission: 'parcels.view' },
     },
     {
+      path: '/search',
+      name: 'search',
+      component: () => import('@/views/SearchView.vue'),
+      meta: { title: 'Search', permission: 'parcels.view' },
+    },
+    {
       path: '/import',
       name: 'import',
       component: () => import('@/views/ImportView.vue'),

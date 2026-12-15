@@ -22,11 +22,12 @@ class BarangayResource extends JsonResource
             'boundary_source' => $this->getAttribute('boundary_source'),
             // Fixed PIN segments of this barangay (plan Day 38).
             'pin_codes' => (object) ($this->pin_codes ?? []),
-            // Inventory counts are filled in once parcels exist (plan Day 73).
-            'parcels' => 0,
-            'parcels_without_pin' => 0,
-            'parcels_without_geometry' => 0,
-            'buildings' => 0,
+            // Inventory counts of active parcels (plan Day 73).
+            'parcels' => (int) ($this->getAttribute('parcels') ?? 0),
+            'parcels_without_pin' => (int) ($this->getAttribute('parcels_without_pin') ?? 0),
+            'parcels_without_geometry' => (int) ($this->getAttribute('parcels_without_geometry') ?? 0),
+            'buildings' => (int) ($this->getAttribute('buildings') ?? 0),
+            'businesses' => (int) ($this->getAttribute('businesses') ?? 0),
         ];
     }
 }

@@ -29,9 +29,11 @@ const className = (code: string | null) => (code === null ? NOT_CLASSIFIED : (cl
 const canSeeTax = computed(() => session.can('tax.view'))
 
 // The search box waits for a pause in typing; the dropdowns apply at once.
-const q = ref('')
+const q = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const fromImport = Number(route.query.import) || ''
-const filters = reactive<ParcelFilters>({ q: '', barangay_id: '', classification: '', assessment_status: '', import: fromImport })
+const ofOwner = Number(route.query.owner) || ''
+const ownerName = typeof route.query.owner_name === 'string' ? route.query.owner_name : ''
+const filters = reactive<ParcelFilters>({ q: q.value.trim(), barangay_id: '', classification: '', assessment_status: '', import: fromImport, owner_id: ofOwner })
 let timer: ReturnType<typeof setTimeout> | undefined
 watch(q, (v) => {
   clearTimeout(timer)
@@ -82,6 +84,7 @@ function open(id: number) {
       <div class="chead">
         <h2>{{ rows.length.toLocaleString() }}{{ query.hasNextPage.value ? '+' : '' }} parcels{{ filtered ? ' match' : '' }}</h2>
         <button v-if="filters.import" class="btn" @click="filters.import = ''; router.replace({ query: {} })">From import #{{ filters.import }} ✕</button>
+        <button v-if="filters.owner_id" class="btn" @click="filters.owner_id = ''; router.replace({ query: {} })">Owner: {{ ownerName || `#${filters.owner_id}` }} ✕</button>
       </div>
       <div class="filters">
         <input v-model="q" type="search" placeholder="Search PIN, owner, lot or title no." aria-label="Search parcels" />

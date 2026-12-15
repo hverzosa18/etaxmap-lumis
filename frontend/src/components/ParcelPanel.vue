@@ -11,6 +11,7 @@ import BuildingsTab from '@/components/parcel/BuildingsTab.vue'
 import PhotoGallery from '@/components/parcel/PhotoGallery.vue'
 import MachineryTab from '@/components/parcel/MachineryTab.vue'
 import BusinessesTab from '@/components/parcel/BusinessesTab.vue'
+import DocumentsTab from '@/components/parcel/DocumentsTab.vue'
 import RetireParcelForm from '@/components/parcel/RetireParcelForm.vue'
 import { CLASSIFICATIONS, NOT_CLASSIFIED } from '@/data/reference'
 import { errorMessage } from '@/lib/api'
@@ -39,9 +40,8 @@ const parcel = computed(() => (id.value === null ? null : (query.data.value ?? n
 
 const TABS = ['Info', 'Buildings', 'Machinery', 'Businesses', 'History', 'FAAS/TD', 'Documents'] as const
 type Tab = (typeof TABS)[number]
-const PLANNED: Record<Exclude<Tab, 'Info' | 'History' | 'Buildings' | 'Machinery' | 'Businesses'>, string> = {
+const PLANNED: Record<Exclude<Tab, 'Info' | 'History' | 'Buildings' | 'Machinery' | 'Businesses' | 'Documents'>, string> = {
   'FAAS/TD': 'FAAS and Tax Declarations arrive in Phase 5, computed from your approved SMV schedule.',
-  Documents: 'Document uploads arrive in Phase 3 (plan Day 71).',
 }
 const buildingStore = useBuildingStore()
 // A building clicked on the map opens its parcel on the Buildings tab.
@@ -178,6 +178,7 @@ async function restore() {
           <BuildingsTab v-else-if="tab === 'Buildings'" :parcel-id="parcel.id" :retired="retired" />
           <MachineryTab v-else-if="tab === 'Machinery'" :parcel-id="parcel.id" :retired="retired" />
           <BusinessesTab v-else-if="tab === 'Businesses'" :parcel-id="parcel.id" :retired="retired" />
+          <DocumentsTab v-else-if="tab === 'Documents'" :parcel-id="parcel.id" :retired="retired" />
           <PlannedTab v-else :title="tab" :when="PLANNED[tab]" />
         </div>
 

@@ -33,9 +33,17 @@ The top of every screen shows:
 | Area | What it does |
 |---|---|
 | **Header** | Your LGU's name and office, the search box, and your name and role |
-| **Search box** | Type a PIN (with or without dashes), owner name, lot number or title number and press Enter. One match opens on the Tax Map; several matches are listed so you can pick one. Part of a name is enough. |
+| **Search box** | Type a PIN, owner, business, building, lot or title number, BPLS ID or TIN and press Enter. A whole PIN (with or without dashes) opens that parcel on the Tax Map; anything else opens the **Search** page (see below). |
 | **Module bar** (navy) | Dashboard, Tax Map, Parcels, Import Data, PIN Assignment, Reports, LGU Settings |
 | **Right end of the module bar** | Fiscal year, the active SMV schedule, and whether the server is reachable (**API ok**) |
+
+### Search
+
+The Search page lists what matches in four groups: **Parcels** (by PIN, lot, title or owner), **Owners** (by name or TIN), **Businesses** (by name, owner, BPLS ID or TIN) and **Buildings** (by name). Part of a name is enough, and a small misspelling (*Dela Crus*) still finds *Dela Cruz*; the closest matches come first.
+
+- Choose a parcel, building or business to open its parcel on the Tax Map, on the right tab.
+- Choose an owner to list their parcels on the Parcels page.
+- **See all** and **Show more** list beyond the first eight.
 
 If the module bar shows **API offline** or **API degraded**, the system can't reach its server. Tell your system administrator before you keep working.
 
@@ -49,10 +57,10 @@ Each user has one role in their LGU. The role decides what you can see and chang
 |---|---|
 | **Super Admin** | Platform staff who set up LGUs. Not tied to one LGU. |
 | **System Admin** | Sets up the LGU, users, barangays, PIN format and tax rates |
-| **Assessor** | Approves FAAS, Tax Declarations and manual PIN overrides |
-| **Appraiser** | Prepares FAAS and valuations |
+| **Assessor** | Heads the assessment office: everything about parcels; approves PIN requests, FAAS and Tax Declarations |
+| **Appraiser** | Prepares FAAS and valuations; records buildings, machinery and documents |
 | **Tax Mapper** | Draws, splits and merges parcels; assigns PINs |
-| **Encoder** | Enters and updates owner and parcel details |
+| **Encoder** | Enters parcel details, owners, buildings, machinery, businesses and documents |
 | **Treasurer** | Views assessed values and tax payment status |
 | **Viewer** | Read-only access |
 | **Field Staff** | Uses the mobile field app to collect data on site |
@@ -69,6 +77,8 @@ Your role is shown under your name in the top-right corner. The module bar only 
 | LGU Settings | System Admin |
 
 If you open a link to a module your role can't use, the system tells you and stays where you are.
+
+The full list of what each role can do is in **LGU Settings → Users & roles → What each role can do** (System Admins), and in *docs/roles.md*.
 
 ### Platform administration (Super Admin)
 
@@ -134,12 +144,11 @@ You cannot deactivate yourself or remove your own System Admin role, and the las
 
 The Dashboard is the overview for the Assessor's office.
 
-- **Totals:** number of parcels, parcels with a mapped boundary, parcels without a PIN, buildings and linked businesses.
-- **Inventory by barangay:** parcels, missing PINs, missing boundaries, buildings and mapping coverage for each barangay. Select a row to open that barangay on the Tax Map.
-- **Data quality checks:** overlapping parcels, parcels whose mapped area differs from the titled area, and likely duplicate owners. Fix these before issuing Tax Declarations.
-- **Recent activity:** the latest changes from the audit log.
-
-**Today:** everything shows zero or *No barangays yet* until barangays and parcels are loaded.
+- **Totals:** active parcels (and how many are retired), parcels with a mapped boundary, parcels without a PIN, buildings and machines, and businesses on parcels (and how many are not on one yet).
+- **Inventory by barangay:** parcels, missing PINs, missing boundaries, buildings, businesses and mapping coverage for each barangay. **By classification** opens the full report.
+- **Data quality checks:** pairs of parcels that overlap by more than 1 m², parcels whose mapped area is more than 10% off the titled area, and owners whose names are nearly the same as another's (likely duplicates). Fix these before issuing Tax Declarations. The checks are counted again every ten minutes.
+- **Recent activity** (System Admins and Assessors): the latest changes from the audit log, who made them and when. Select a parcel's change to open it on the map. Other roles see record counts here instead.
+- **Export inventory (Excel)** downloads the inventory report (see *Reports*).
 
 ---
 
@@ -192,7 +201,7 @@ Select a parcel on the map to open its details on the right:
 | **History** | Every change to the parcel, newest first: who made it, when, and each field's old and new value (owners and barangays by name). **Show older changes** goes further back. Changes to tax status appear only for Assessors and the Treasurer. |
 | **Machinery** | The parcel's machinery and each machine's depreciated value (see *Machinery* below) |
 | **Businesses** | The businesses operating on the parcel (see *Businesses* below) |
-| **Documents** | Documents about the parcel (**Coming** in Phase 3) |
+| **Documents** | Titles, tax declarations, deeds and plans about the parcel (see *Documents* below) |
 | **FAAS/TD** | Valuation and Tax Declaration (**Coming**, computed from your approved SMV schedule) |
 
 The mapped area is computed by the system from the parcel's shape. When it differs from the titled area by more than your LGU's tolerance (10% unless your System Admin changes it under **LGU Settings → Tax rates**), the parcel shows **Check area** and the Info tab explains the difference.
@@ -249,6 +258,14 @@ Most businesses come from your business permit office's system (the **BPLS**), b
 - **Add business** records one by hand, such as one the BPLS does not have yet.
 
 Correct BPLS businesses in the BPLS too: the next import or sync brings its values back. **Remove** deletes a business here only; one still in the BPLS comes back with the next import. When a parcel is split or merged, its businesses move to the new parcel they stand on.
+
+### Documents
+
+The **Documents** tab keeps the parcel's papers as files: titles, tax declarations, deeds, survey plans, technical descriptions, court orders and certifications. Select one to open it (PDFs and pictures open in the browser; Word and Excel files download).
+
+- **Add document** (Encoders, Tax Mappers, Appraisers and Assessors): choose the file (PDF, picture, Word, Excel or OpenDocument, up to 25 MB), its kind and title, and optionally its reference number, date issued and remarks. Up to 100 documents per parcel.
+- **Edit** corrects the description; to replace the file, add the new one and remove the old.
+- A parcel made by a split or merge also lists the documents of the parcel(s) it came from, such as the mother lot's title, under *From the parcels this one came from*.
 
 ### Printing the map
 
@@ -392,7 +409,7 @@ Gives parcels their Property Index Number (PIN). Tax Mappers and Assessors use i
 
 ## 10. Reports
 
-- **Parcel inventory by barangay:** parcels per barangay and classification, exportable to Excel. This report fills in as parcels are imported.
+- **Parcel inventory by barangay:** active parcels per barangay and classification (only classes that have parcels are shown; parcels not classified yet are *Unclassified*), how many are mapped and have no PIN, the mapped area in hectares, and the buildings and open businesses on them, with a total row. **Export to Excel** downloads the same table, with the titled area too, as a workbook named after your LGU and the date.
 - **Coming:** assessment roll by barangay, tax mapping progress, delinquency list from the Treasurer's system, and DILG/DICT exports.
 
 ---

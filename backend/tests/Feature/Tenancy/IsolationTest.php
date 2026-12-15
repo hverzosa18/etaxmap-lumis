@@ -6,6 +6,7 @@ use App\Models\Barangay;
 use App\Models\BoundaryImport;
 use App\Models\Building;
 use App\Models\Business;
+use App\Models\Document;
 use App\Models\Lgu;
 use App\Models\Machinery;
 use App\Models\MapScan;
@@ -26,6 +27,7 @@ use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route as Router;
 use OwenIt\Auditing\Models\Audit;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /*
  * Plan Day 9: a user in LGU A can never read or write LGU B's data, at the API, Eloquent and
@@ -41,6 +43,7 @@ const LIST_ROUTE_QUERIES = [
     'api/owners/similar' => '?name=Secret+Owner+of+A',
     'api/owners' => '?q=Secret',
     'api/parcels' => '?filter[q]=137',
+    'api/search' => '?q=Secret',
 ];
 
 /** Tables with an lgu_id column that row-level security does not need to cover, and why. */
@@ -93,6 +96,12 @@ it('never returns another LGU\'s data from any API list route', function () {
             expect($response->status())->toBe(200, "GET /{$route->uri()} returned {$response->status()}");
         }
         $body = $response->getContent();
+        if ($body === false && $response->baseResponse instanceof BinaryFileResponse) {
+            // A download, such as the inventory workbook: its text, unzipped if need be.
+            $file = $response->baseResponse->getFile()->getPathname();
+            $zip = new ZipArchive;
+            $body = $zip->open($file) === true ? (string) $zip->getFromName('xl/sharedStrings.xml') : (string) file_get_contents($file);
+        }
         foreach ($secrets as $secret) {
             expect($body)->not->toContain($secret, "GET /{$route->uri()} leaked \"{$secret}\"");
         }
@@ -155,6 +164,10 @@ function foreignRecord(string $parameter, Lgu $a): int|string|null
         'business' => Business::withoutGlobalScopes()->firstOrCreate(
             ['lgu_id' => $a->id, 'name' => 'Secret Store of A'],
             ['kind' => 'retail', 'parcel_id' => foreignParcel($a)->id],
+        )->id,
+        'document' => Document::withoutGlobalScopes()->firstOrCreate(
+            ['lgu_id' => $a->id, 'parcel_id' => foreignParcel($a)->id, 'title' => 'Title of A'],
+            ['kind' => 'title', 'path' => 'lgus/test/documents/a.pdf', 'original_name' => 'a.pdf', 'mime' => 'application/pdf', 'size' => 1],
         )->id,
         // Another LGU's integration key: its number is found, and refused.
         'key' => User::factory()->create(['lgu_id' => $a->id])->createToken('BPLS', ['bpls:sync'])->accessToken->id,

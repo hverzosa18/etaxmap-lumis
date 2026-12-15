@@ -23,6 +23,7 @@ enum Permission: string
     case EditBuildings = 'buildings.edit';
     case EditMachinery = 'machinery.edit';
     case EditBusinesses = 'businesses.edit';
+    case ManageDocuments = 'documents.manage';
     case PrepareFaas = 'faas.prepare';
     case ApproveFaas = 'faas.approve';
     case ViewTaxStatus = 'tax.view';
@@ -58,12 +59,42 @@ enum Permission: string
             self::EditMachinery->value => [Role::Assessor, Role::Appraiser, Role::TaxMapper, Role::Encoder],
             // Businesses, by hand or from the BPLS (plan Days 66-69).
             self::EditBusinesses->value => [Role::Assessor, Role::TaxMapper, Role::Encoder],
+            // Documents about a parcel: titles, deeds, plans (plan Day 71).
+            self::ManageDocuments->value => [Role::Assessor, Role::Appraiser, Role::TaxMapper, Role::Encoder],
             self::PrepareFaas->value => [Role::Assessor, Role::Appraiser],
             self::ApproveFaas->value => [Role::Assessor],
             self::ViewTaxStatus->value => [Role::Assessor, Role::Treasurer],
             self::ViewReports->value => [Role::SystemAdmin, Role::Assessor, Role::Appraiser, Role::TaxMapper, Role::Encoder, Role::Treasurer, Role::Viewer],
             self::CollectFieldData->value => [Role::TaxMapper, Role::FieldStaff],
         ];
+    }
+
+    /** What the permission lets a role do, in plain words (LGU Settings, docs/roles.md). */
+    public function label(): string
+    {
+        return match ($this) {
+            self::ManageLguSettings => 'Change LGU settings and integration keys',
+            self::ManageUsers => 'Add users, set their roles and passwords',
+            self::ViewAuditLog => 'Read the audit log and recent activity',
+            self::ViewBarangays => 'See barangays',
+            self::ManageBarangays => 'Add barangays and their outlines',
+            self::ViewParcels => 'See parcels, owners, buildings, machinery, businesses and documents',
+            self::EditParcelDetails => 'Change parcel details and owners',
+            self::EditParcelGeometry => 'Draw, split and merge parcels; sections',
+            self::RunImports => 'Import tax maps and data; map scans',
+            self::AssignPins => 'Assign PINs',
+            self::ApprovePinOverrides => 'Approve PIN requests',
+            self::RetireParcels => 'Retire and restore a parcel on its own',
+            self::EditBuildings => 'Record buildings and their photos',
+            self::EditMachinery => 'Record and import machinery',
+            self::EditBusinesses => 'Record, link and import businesses',
+            self::ManageDocuments => 'Add and remove parcel documents',
+            self::PrepareFaas => 'Prepare FAAS (Phase 5)',
+            self::ApproveFaas => 'Approve FAAS (Phase 5)',
+            self::ViewTaxStatus => 'See tax payment status',
+            self::ViewReports => 'See reports and export the inventory',
+            self::CollectFieldData => 'Collect data in the field app (Phase 6)',
+        };
     }
 
     /** @return list<self> */

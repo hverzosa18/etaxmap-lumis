@@ -15,6 +15,7 @@ export function useBarangays() {
       noPin: b.parcels_without_pin,
       noGeometry: b.parcels_without_geometry,
       buildings: b.buildings,
+      businesses: b.businesses,
       coverage: b.parcels ? Math.round(((b.parcels - b.parcels_without_geometry) / b.parcels) * 100) : 0,
       hasBoundary: b.has_boundary,
       boundarySource: b.boundary_source,

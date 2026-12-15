@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import StatusBadge from '@/components/StatusBadge.vue'
+import RoleMatrix from './RoleMatrix.vue'
 import { createUser, errorMessages, fetchUsers, fieldErrors, resetUserPassword, updateUser, type ManagedUser } from '@/lib/api'
 import { generatePassword } from '@/lib/password'
 import { useSessionStore } from '@/stores/session'
@@ -164,6 +165,7 @@ const isMe = (u: ManagedUser) => u.id === session.user?.id
       </tbody>
     </table>
   </div>
+  <RoleMatrix />
 </template>
 
 <style scoped>

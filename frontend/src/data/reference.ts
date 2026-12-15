@@ -26,6 +26,7 @@ export interface Barangay {
   noPin: number
   noGeometry: number
   buildings: number
+  businesses: number
   coverage: number
   /** Whether the barangay boundary has been uploaded. */
   hasBoundary: boolean

@@ -91,6 +91,8 @@ export interface ParcelFilters {
   assessment_status?: AssessmentCode | ''
   /** Parcels created by one data import (Import Data links here). */
   import?: number | ''
+  /** Parcels of one declared owner (global search links here). */
+  owner_id?: number | ''
 }
 
 export interface ParcelPage {

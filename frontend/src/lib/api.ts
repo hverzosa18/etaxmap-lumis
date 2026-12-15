@@ -131,6 +131,7 @@ export interface ApiBarangay {
   parcels_without_pin: number
   parcels_without_geometry: number
   buildings: number
+  businesses: number
   /** The barangay's own PIN segments, e.g. { district: '01', barangay: '003' } (plan Day 38). */
   pin_codes: Partial<Record<PinSegmentKey, string>>
 }
